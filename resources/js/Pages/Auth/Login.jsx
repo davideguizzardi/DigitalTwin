@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Avatar, Label } from "flowbite-react";
+import { Avatar, Label, Modal } from "flowbite-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { StyledButton as Button } from "@/Components/Commons/StyledBasedComponents";
+import { StyledButton as Button, StyledButton } from "@/Components/Commons/StyledBasedComponents";
 import { PasswordInput } from "@/Components/Commons/PasswordInput";
 import { TouchKeyboard2 } from "@/Components/Commons/TouchKeyboard2";
 import { backend, domain, getIcon, login_rulebot } from "@/Components/Commons/Constants";
 import Cookies from "js-cookie";
+
+import { tokenStorage } from '@/Api';
 
 import { authService, userService } from "@/Api";
 
@@ -21,6 +23,8 @@ const STEP = {
   USERS: "users",   // griglia utenti stile Netflix
 };
 
+const login_token = tokenStorage.get();
+
 export default function Login() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -31,6 +35,20 @@ export default function Login() {
   const [housePassword, setHousePassword] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [showNewUsernameModal, setShowNewUsernameModal] = useState(false)
+  const [newUsername, setNewusername] = useState(null)
+
+  useEffect(() => {
+
+    const skipLogin = async () => {
+      setStep(STEP.USERS);
+      const userList = await userService.getUsers();
+      setUsers(userList);
+    }
+    if (login_token) {
+      skipLogin()
+    }
+  }, [])
 
   // --- Step 1: login casa ---
   const submitHouse = async (e) => {
@@ -74,6 +92,22 @@ export default function Login() {
       setLoading(false);
     }
   };
+
+  const closeModal = () => {
+    setShowNewUsernameModal(false)
+    setNewusername(null)
+  }
+
+  const addNewUser = async () => {
+    if (newUsername) {
+      const data = await authService.register({ username: newUsername })
+      if (data) {
+        const userList = await userService.getUsers();
+        setUsers(userList);
+      }
+      closeModal()
+    }
+  }
 
   // --- Step 2: selezione utente → home ---
   const handleUserClick = (user) => {
@@ -133,6 +167,28 @@ export default function Login() {
             transition={{ duration: 0.3 }}
             className="flex flex-col gap-2 size-full pb-8"
           >
+
+            <Modal size="3xl" show={showNewUsernameModal} onClose={closeModal}>
+              <Modal.Body>
+                <div className="flex flex-col gap-12 px-10">
+                  <div>
+                    <p className="text-lg mb-5">{t("login.add_new_user")}</p>
+                    <Label className="text-base" htmlFor={"new-username"} value={t("Username")} />
+                    <TouchKeyboard2
+                      id="new-username"
+                      label={t("Username")}
+                      value={newUsername}
+                      onChange={(e) => setNewusername(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between p-2 mt-2">
+                    <StyledButton onClick={() => closeModal()}>{t("cancel")}</StyledButton>
+                    <StyledButton variant="secondary" onClick={() => addNewUser()}>{t("confirm")} </StyledButton>
+                  </div>
+                </div>
+              </Modal.Body>
+            </Modal>
+
             <div className="grid grid-cols-4 grid-flow-row gap-4 items-center">
               {users.map((user) => (
                 <div
@@ -149,6 +205,14 @@ export default function Login() {
                   <p className="capitalize text-center">{user.username}</p>
                 </div>
               ))}
+
+              <div className="flex flex-col items-center justify-center size-full">
+                <StyledButton
+                  onClick={() => setShowNewUsernameModal(true)}
+                  className="rounded-full p-2 h-[70%] aspect-square flex items-center" variant="primary">
+                  {getIcon("plus")}
+                </StyledButton>
+              </div>
             </div>
           </motion.div>
         )}

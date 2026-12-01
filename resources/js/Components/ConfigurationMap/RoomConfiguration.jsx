@@ -387,6 +387,40 @@ const RoomConfiguration = ({ backSection, endSection, isInitialConfiguration = t
 
     <div className="relative flex flex-col gap-5 w-full">
       <div className="grid grid-cols-3 md:h-[67vh] 2xl:h-[70vh]">
+
+        {/* Left column: description + hint */}
+        <div className="col-span-1 flex flex-col gap-2 ml-5 overflow-auto">
+          <div className="flex flex-col gap-1 pt-2">
+            <div className="flex flex-row gap-2 items-center">
+              {getIcon("room", "size-8")}
+              <h2 className="text-2xl font-bold">{t("first_configuration.rooms.title")}</h2>
+            </div>
+            <p className="text-base text-gray-600 dark:text-gray-300">
+              {t("first_configuration.rooms.description")}
+            </p>
+          </div>
+
+          <div className=" mt-10  rounded-lg  w-full">
+            <div className="flex flex-row items-center gap-2 mb-2">
+              {getIcon("info")}
+              <h3 className="text-lg font-semibold">{t("How to Use")}</h3>
+            </div>
+            <div>
+              {addingRoom ?
+                <>
+                  {t("add_room_description")}
+                </>
+                :
+                <>
+                  <strong>{t("Double Press")}</strong> {t("double_press_room_description")}
+                </>
+
+              }
+            </div>
+          </div>
+        </div>
+
+        {/* Right column: map */}
         <div className="col-span-2 relative flex flex-col pl-4 gap-2">
           <div className="flex flex-row gap-2 items-center">
             {getIcon("zoomout", "size-8")}
@@ -435,7 +469,7 @@ const RoomConfiguration = ({ backSection, endSection, isInitialConfiguration = t
             </div>
           </div>
           <div className="flex flex-row gap-2">
-            <div className="h-[70vh] w-[50vw] flex items-center justify-center">
+            <div className="h-[70vh] flex items-center justify-center" style={{ width: frameWidth || undefined }}>
 
               <Stage
                 scaleX={scale}
@@ -443,7 +477,7 @@ const RoomConfiguration = ({ backSection, endSection, isInitialConfiguration = t
                 x={position.x}
                 y={position.y}
                 draggable={scale != 1}
-                width={scale > 1 ? window.innerWidth * 0.5 : frameWidth}
+                width={frameWidth}
                 height={frameHeight}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
@@ -495,32 +529,6 @@ const RoomConfiguration = ({ backSection, endSection, isInitialConfiguration = t
               <ListButtons dataButtons={floorBtn} index={currentIndex} />
             </div>
           </div>
-        </div>
-
-        <div className="col-span-1 flex flex-col gap-5 mr-5  overflow-auto">
-          {(true || (addingRoom && currentRoomName)) &&
-
-            <div className="p-4 my-2 bg-zinc-100 rounded-lg shadow-md w-full">
-              <div className="flex flex-row items-center gap-2 mb-2">
-                {getIcon("info")}
-                <h3 className="text-lg font-semibold">{t("How to Use")}</h3>
-              </div>
-              <div>
-                {addingRoom ?
-                  <>
-                    {t("add_room_description")}
-                  </>
-                  :
-                  <>
-                    <strong>{t("Double Press")}</strong> {t("double_press_room_description")}
-                  </>
-
-                }
-              </div>
-
-            </div>
-
-          }
         </div>
       </div>
 

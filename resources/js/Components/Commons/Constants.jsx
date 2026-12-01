@@ -1,6 +1,6 @@
 // Font Awesome 5 icons (react-icons/fa)
 import {
-    FaLeaf, FaDoorOpen, FaFan, FaCalendar, FaRobot,
+    FaLeaf, FaDoorOpen, FaFan, FaCalendar, FaRobot,FaKey,
     FaWindowMaximize, FaBell, FaCamera, FaIceCream, FaShieldAlt, FaTint, FaLock,
     FaUnlock, FaWindowClose, FaEye, FaEyeSlash, FaCheck,
     FaInfoCircle, FaSave, FaRunning
@@ -14,7 +14,7 @@ import {
     FaArrowRight,
     FaArrowLeft,
     FaPlus, FaPencil,
-    FaRegMessage
+    FaRegMessage,
 } from "react-icons/fa6";
 
 // Other icon libraries
@@ -172,7 +172,7 @@ export const iconMap = {
     home_full: (className) =>
         <div className="relative flex items-center justify-center">
             <RiHomeLine className={className} />
-            <FaLightbulb className={`size-5 absolute inset-0 m-auto`} />
+            <FaLightbulb className={`size-4 absolute inset-0 m-auto`} />
         </div>,
     arrow_right: (className) => <FaArrowRight className={className} />,
     arrow_left: (className) => <FaArrowLeft className={className} />,
@@ -209,6 +209,7 @@ export const iconMap = {
     notify: (className) => <FaRegMessage className={className} />,
     change: (className) => <BsArrowCounterclockwise gMessage className={className} />,
     graph: (className) => <GoGraph gMessage className={className} />,
+    key: (className) => <FaKey className={className} />,
 }
 
 export const DevicesTypes = {

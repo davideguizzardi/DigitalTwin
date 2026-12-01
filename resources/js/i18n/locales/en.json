@@ -398,5 +398,54 @@
     "Overall cost": "Overall cost",
     "Simulate": "Simulate",
     "Excessive_consumption_warning": "Excessive consumption warning",
-    "Excessive_consumption_description": "The overall power consumption exceeds the maximum allowed in the following time ranges: "
+    "Excessive_consumption_description": "The overall power consumption exceeds the maximum allowed in the following time ranges: ",
+    "login":{
+        "add_new_user":"Add a new user"
+    },
+    "first_configuration": {
+        "steps": {
+            "start": "Start"
+        },
+        "start": {
+            "title": "Welcome to your Digital Twin",
+            "description": "Let's set up your Digital Twin step by step. It only takes a few minutes: you will create your house credentials, connect Home Assistant, upload the map of your house, draw the rooms, choose your devices and place them on the map, and finally set your energy plan.",
+            "button": "Start configuration"
+        },
+        "admin": {
+            "title": "Create your house credentials",
+            "description": "These credentials protect access to your house. You will use them every time you log in to the Digital Twin.",
+            "username_hint": "The name of the first user of the house.",
+            "email_hint": "The email you will use to log in to your house.",
+            "password_hint": "Choose a strong password and keep it safe: you will need it at every login.",
+            "error_exists": "Credentials already exist",
+            "create_admin": "Create house credentials",
+            "admin_success": "House credentials created successfully!"
+        },
+        "home_assistant": {
+            "description": "Connect the Digital Twin to your Home Assistant server so it can read and control your devices.",
+            "server_url_hint": "The address of your Home Assistant server, including the /api part.",
+            "token_hint": "Create a long-lived access token from your Home Assistant profile page and paste it here.",
+            "token_page_link":"Click here to go to the token creation page"
+        },
+        "map": {
+            "title": "Upload your house map",
+            "description": "Load an image of each floor of your house. Add one map per floor and give it its floor number."
+        },
+        "rooms": {
+            "title": "Configure rooms",
+            "description": "Draw the rooms of your house on the map. This step is optional: you can skip it and add rooms later."
+        },
+        "devices": {
+            "title": "Configure devices",
+            "description": "Choose which devices to keep, give each one a name and pick its category. Hide the ones you don't need: you can show them again at any time."
+        },
+        "appliances": {
+            "title": "Place your devices on the map",
+            "description": "Drag each device from the list onto the map to show where it is in your house. Use the floor buttons to switch between floors."
+        },
+        "energy": {
+            "title": "Configure your energy plan",
+            "description": "Set the maximum power of your contract and the price of each time slot, then paint the calendar to say when each price applies."
+        }
+    }
 }

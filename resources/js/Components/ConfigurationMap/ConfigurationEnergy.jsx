@@ -289,6 +289,17 @@ export default function ConfigurationEnergy({ endSection, backSection, isInitial
         <div className="relative w-full flex flex-col gap-2 min-w-fit px-2">
             <div className="size-full flex gap-3">
                 <div className="flex flex-col p-1 w-1/2 ">
+                    {isInitialConfiguration &&
+                        <div className="flex flex-col gap-1 pb-2" onClick={() => setCurrentSlot(-1)}>
+                            <div className="flex flex-row gap-2 items-center">
+                                {getIcon("power", "size-8")}
+                                <h2 className="text-2xl font-bold dark:text-white">{t("first_configuration.energy.title")}</h2>
+                            </div>
+                            <p className="text-base text-gray-600 dark:text-gray-300">
+                                {t("first_configuration.energy.description")}
+                            </p>
+                        </div>
+                    }
                     <div className="flex py-3 items-center gap-6" onClick={() => setCurrentSlot(-1)}>
                         <Label htmlFor="maximum_capacity" className=" dark:text-white 2xl:text-lg text-md">{t("Maximum capacity")}</Label>
                         <div className="flex flex-row gap-2 items-center">

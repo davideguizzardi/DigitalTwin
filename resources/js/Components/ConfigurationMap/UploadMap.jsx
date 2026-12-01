@@ -4,14 +4,20 @@ import { FaTrashCan } from "react-icons/fa6";
 import { Button } from 'flowbite-react';
 import ModalUploadMap from './ModalUploadMap';
 import AnimateMap from '../Commons/AnimateMap';
-import {useTranslation} from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { backend, getIcon } from '../Commons/Constants';
 import { domain } from '../Commons/Constants';
 import { mapFileService } from '@/Api/mapService';
 
-
-
-export default function UploadMap({ maps, endSection }) {
+/**
+ * House map upload step.
+ *
+ * Props:
+ *  - maps:        maps already uploaded (if any)
+ *  - backSection: called when the Back button is pressed
+ *  - endSection:  called after the maps have been uploaded (Next button)
+ */
+export default function UploadMap({ maps, backSection, endSection }) {
     const [listMap, setListMap] = useState([]);
     const [indexThumbs, setIndexThumbs] = useState(-1);
     const [openModal, setOpenModal] = useState(false)
@@ -21,10 +27,8 @@ export default function UploadMap({ maps, endSection }) {
         let tempList = [...listMap, newFile]
         tempList.sort((a, b) => b.floor - a.floor)
         const newIndex = tempList.indexOf(newFile)
-        console.log(tempList)
         setListMap([...tempList])
         setOpenModal(false)
-        console.log(newIndex)
         setIndexThumbs(newIndex)
     }, [listMap])
 
@@ -34,11 +38,6 @@ export default function UploadMap({ maps, endSection }) {
         await mapFileService.upload(listMap)
         endSection();
     };
-    const submitButton = (
-        <div className='absolute bottom-0 right-0 w-fit flex py-5 justify-end px-2'>
-            <StyledButton className="size-min" onClick={submit} >{t("Next")}{getIcon("arrow_right")}</StyledButton>
-        </div>
-    );
 
     const buttons = listMap.map((map, index) => (
         <StyledButton className={`size-min  my-2 ${index == indexThumbs && "bg-lime-500"}`} onClick={() => { setIndexThumbs(index) }}
@@ -47,13 +46,12 @@ export default function UploadMap({ maps, endSection }) {
 
     useEffect(() => {
         if (maps && maps.length > 0) {
-            console.log(maps)
             const uploadedMaps = maps.sort((m1, m2) => m1.floor > m2.floor)
                 .map((m, index) => ({
 
                     floor: m.floor,
                     file: {
-                        preview: domain + "/" + m.url,
+                        preview: backend + "/" + m.url,
                         name: m.url.split("/")[2]
                     }
                 }
@@ -71,48 +69,30 @@ export default function UploadMap({ maps, endSection }) {
     const handleDeleteButton = () => {
         const updateState = listMap.filter(m => m.file.name !== listMap[indexThumbs].file.name)
         setListMap(updateState)
-        console.log(updateState)
         setIndexThumbs(indexThumbs - 1)
-        console.log(indexThumbs)
     }
 
-    const thumbs = listMap.map((map, index) => (
-        <div className='size-full items-around justify-center' key={map.file.name}>
-            <div className="w-full h-fit py-1 flex items-center self-start">
-                <Button className='bg-red-500 enabled:hover:bg-red-700 mx-2' pill
-                    onClick={() => {
-                        setListMap(listMap.filter(m => m.file.name !== map.file.name));
-                        setIndexThumbs(indexThumbs > 0 ? indexThumbs - 1 : 0);
-                    }}>
-                    <FaTrashCan className='size-4' color='white' />
-                </Button>
-                <p className="text-xl">Floor number {map.floor}</p>
-            </div>
-            <div className="size-full flex justify-center items-center">
-                <img className='w-full'
-                    src={`${backend}${map.file.preview}`}
-                    alt={map.file.name}
-                />
-            </div>
-        </div>
-    ));
-
     return (
-        <div className="w-full h-full items-center flex-col flex dark:text-white overflow-auto">
+        <div className="size-full px-3 flex flex-col dark:text-white overflow-auto">
             <ModalUploadMap open={openModal} saveCallback={saveCallback}
                 cancelCallback={cancelCallback} indexUsed={listMap.map(m => m.floor)} />
-            <form name="maps" className='relative h-full w-full flex flex-row justify-center items-center' onSubmit={submit}>
+
+            <div className="flex flex-col gap-1 items-center text-start pt-3 pb-2">
+                <div className="flex flex-row gap-2 items-center">
+                    {getIcon("home_empty", "size-8")}
+                    <h2 className="text-2xl font-bold">{t("first_configuration.map.title")}</h2>
+                </div>
+                <p className="text-base text-gray-600 dark:text-gray-300">
+                    {t("first_configuration.map.description")}
+                </p>
+            </div>
+
+            <form name="maps" className='relative flex-1 min-h-0 w-full flex flex-row justify-center items-center'
+                onSubmit={(e) => e.preventDefault()}>
 
                 <div className="flex h-full items-center justify-center w-2/3" >
                     {indexThumbs >= 0 ?
                         <div className='w-full'>
-                            <div className="w-full h-fit py-1 flex items-center self-start">
-                                <Button className='bg-red-500 dark:bg-red-500  enabled:hover:bg-red-700 mx-2' pill
-                                    onClick={handleDeleteButton}>
-                                    <FaTrashCan className='size-4' color='white' />
-                                </Button>
-                                <p className="text-xl">{t("Floor number")} {listMap[indexThumbs].floor}</p>
-                            </div>
                             <AnimateMap map={`${listMap[indexThumbs].file.preview}`} />
                         </div>
                         :
@@ -124,16 +104,44 @@ export default function UploadMap({ maps, endSection }) {
                         </StyledButton>
                     }
                     {indexThumbs >= 0 &&
+
                         <div className="flex flex-col justify-center items-center w-min m-2 p-1 rounded-full bg-gray-100 dark:bg-neutral-700 shadow">
-                            {buttons}
-                            <StyledButton className='size-12 rounded-full items-center' pill onClick={() => { setOpenModal(true) }} >
+
+
+                            <StyledButton variant="delete" className='size-12 rounded-full items-center dark:bg-red-500' pill
+                                onClick={handleDeleteButton}>
+
+                                <FaTrashCan className='size-4' color='white' />
+
+                            </StyledButton>
+                                    {buttons}
+                            <StyledButton variant='secondary' className='size-12 rounded-full items-center' pill onClick={() => { setOpenModal(true) }} >
                                 {getIcon("plus")}
                             </StyledButton>
+
+
                         </div>
+
+
+
                     }
                 </div>
-                {listMap.length > 0 ? submitButton : (<div></div>)}
             </form>
+
+            <div className="grid grid-cols-2 py-3">
+                <div className="flex justify-start">
+                    <StyledButton onClick={() => backSection && backSection()}>
+                        {getIcon("arrow_left")}{t("Back")}
+                    </StyledButton>
+                </div>
+                <div className="flex justify-end">
+                    {listMap.length > 0 &&
+                        <StyledButton onClick={submit}>
+                            {t("Next")}{getIcon("arrow_right")}
+                        </StyledButton>
+                    }
+                </div>
+            </div>
         </div>
     );
 }

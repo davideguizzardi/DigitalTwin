@@ -401,5 +401,54 @@
   "Overall cost": "Costo totale",
   "Simulate": "Simula",
   "Excessive_consumption_warning": "Avviso consumo eccessivo",
-  "Excessive_consumption_description": "La potenza stimata dal sistema supera il massimo consentito nelle fasce orarie:"
+  "Excessive_consumption_description": "La potenza stimata dal sistema supera il massimo consentito nelle fasce orarie:",
+      "login":{
+        "add_new_user":"Aggiungi un nuovo utente"
+    },
+  "first_configuration": {
+    "steps": {
+      "start": "Inizia"
+    },
+    "start": {
+      "title": "Benvenuto nel tuo Digital Twin",
+      "description": "Configuriamo il tuo Digital Twin passo dopo passo. Bastano pochi minuti: creerai le credenziali della casa, collegherai Home Assistant, caricherai la mappa della tua casa, disegnerai le stanze, sceglierai i dispositivi e li posizionerai sulla mappa, e infine imposterai il tuo piano energetico.",
+      "button": "Inizia la configurazione"
+    },
+    "admin": {
+      "title": "Crea le credenziali della tua casa",
+      "description": "Queste credenziali proteggono l'accesso alla tua casa. Le userai ogni volta che accedi al Digital Twin.",
+      "username_hint": "Il nome del primo utente della casa.",
+      "email_hint": "L'email che userai per accedere alla tua casa.",
+      "password_hint": "Scegli una password sicura e conservala con cura: ti servirà a ogni accesso.",
+      "error_exists": "Le credenziali esistono già",
+      "create_admin": "Crea le credenziali della casa",
+      "admin_success": "Credenziali della casa create con succcesso!"
+    },
+    "home_assistant": {
+      "description": "Collega il Digital Twin al tuo server Home Assistant per poter leggere e controllare i tuoi dispositivi.",
+      "server_url_hint": "L'indirizzo del tuo server Home Assistant, compresa la parte /api.",
+      "token_hint": "Crea un token di accesso di lunga durata dalla pagina del tuo profilo Home Assistant e incollalo qui.",
+      "token_page_link":"Clicca qui per andare alla pagina di crezione del token"
+    },
+    "map": {
+      "title": "Carica la mappa della tua casa",
+      "description": "Carica un'immagine per ogni piano della tua casa. Aggiungi una mappa per piano e assegnale il numero del piano."
+    },
+    "rooms": {
+      "title": "Configura le stanze",
+      "description": "Disegna le stanze della tua casa sulla mappa. Questo passaggio è facoltativo: puoi saltarlo e aggiungere le stanze più tardi."
+    },
+    "devices": {
+      "title": "Configura i dispositivi",
+      "description": "Scegli quali dispositivi tenere, dai un nome a ciascuno e seleziona la sua categoria. Nascondi quelli che non ti servono: potrai mostrarli di nuovo in qualsiasi momento."
+    },
+    "appliances": {
+      "title": "Posiziona i dispositivi sulla mappa",
+      "description": "Trascina ogni dispositivo dall'elenco sulla mappa per indicare dove si trova nella tua casa. Usa i pulsanti dei piani per passare da un piano all'altro."
+    },
+    "energy": {
+      "title": "Configura il tuo piano energetico",
+      "description": "Imposta la potenza massima del tuo contratto e il prezzo di ogni fascia oraria, poi colora il calendario per indicare quando vale ciascun prezzo."
+    }
+  }
 }

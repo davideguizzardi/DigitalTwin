@@ -60,7 +60,7 @@ export default function AddAutomation({ }) {
 
         // Validation: Check if trigger and action are provided
         if (!automationTrigger || automationTrigger.length === 0) {
-            alert(t("triggerRequired"));
+            //alert(t("triggerRequired"));
             return;
         }
 
@@ -133,11 +133,15 @@ export default function AddAutomation({ }) {
         }
     }, [servicesToAdd])
 
-    useEffect(async () => {
-        var data = await entityService.getAll()
-        setEntityList(data)
-        data = await deviceService.getAll(true)
-        setDeviceList(data)
+    useEffect(() => {
+        const pullData= async()=>{
+
+            var data = await entityService.getAll()
+            setEntityList(data)
+            data = await deviceService.getAll(false)
+            setDeviceList(data)
+        }
+        pullData()
     }, [])
 
     useEffect(() => {
@@ -221,8 +225,8 @@ export default function AddAutomation({ }) {
 
                                     <Select onChange={(sel) => setDeviceIdToAdd(sel.target.value)}>
                                         {
-                                            deviceList.map(dev => (
-                                                <option value={dev.device_id} key={dev.device_id}>{dev.name_by_user ? dev.name_by_user : dev.name}</option>
+                                            deviceList?.filter(dev=>dev.show).map(dev => (
+                                                <option value={dev.device_id} key={dev.device_id}>{dev.name}</option>
                                             ))
                                         }
                                     </Select>
@@ -276,12 +280,13 @@ export default function AddAutomation({ }) {
                         <AutomationSimulation automation_to_simulate={JSON.stringify(automation)} />
                     </div>
                 }
+</div>
+                */}
                 {Object.keys(automation).length > 0 &&
 
                     <Textarea id="automation" placeholder="automation" rows={30} value={JSON.stringify(automation, null, 4)} readOnly />
 
                 }
-            </div>*/}
             </div >
         </LocalizationProvider>
     )

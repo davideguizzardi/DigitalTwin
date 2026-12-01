@@ -14,6 +14,20 @@ export const authService = {
     return data;
   },
 
+
+    /**
+   * POST /auth/create_admin
+   * Effettua il login e salva automaticamente il token.
+   * @param {string} username
+   * @param {string} email
+   * @param {string} password
+   * @returns {Promise<{status: string, message: string}>}
+   */
+  create_admin: async (username,email, password) => {
+    const data = await api.post('/auth/create_admin', { username,email, password });
+    return data;
+  },
+
   /**
    * POST /auth/register
    * @param {{username: string, email: string, password: string, use_sqlite?: boolean}} payload

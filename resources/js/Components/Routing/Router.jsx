@@ -1,6 +1,8 @@
 // src/router.jsx
 import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import { tokenStorage } from '@/Api';
+import { configurationService } from "@/Api";
 
 import { UserLayout } from '@/Layouts/UserLayout';
 import GuestLayout from '@/Layouts/GuestLayout';
@@ -21,6 +23,37 @@ const PrivateRoute = ({ children }) => {
     return tokenStorage.get() ? children : <Navigate to="/login" replace />;
 };
 
+
+const ConfigurationRoute = ({ children }) => {
+    const [configStep, setConfigStep] = useState(null);
+
+    useEffect(() => {
+        configurationService
+            .getByKey('initial_configuration')
+            .then(response => {
+                const data = response.data ?? response;
+                setConfigStep(Number(data.value));
+            })
+            .catch(error => {
+                console.error(error);
+                setConfigStep(-2);
+            });
+    }, []);
+
+    if (configStep === null) {
+        return <div>Loading configuration...</div>;
+    }
+
+    return configStep === -1
+        ? children
+        : <Navigate
+            to="/first-configuration"
+            state={{ configStep }}
+            replace
+        />;
+};
+
+
 export const router = createBrowserRouter([
     // Redirect root
     {
@@ -32,9 +65,23 @@ export const router = createBrowserRouter([
     {
         element: <GuestLayout />,
         children: [
-            { path: '/login', element: <Login /> },
+            {
+                path: '/login',
+                element: <ConfigurationRoute><Login /> </ConfigurationRoute>
+            }, 
         ],
     },
+
+        {
+        element: <UserLayout/>,
+        children: [
+            {
+                path: '/first-configuration',
+                element: <FirstConfigurationPage />,
+            }
+        ],
+    },
+
 
 
 
@@ -69,11 +116,7 @@ export const router = createBrowserRouter([
             },
             {
                 path: '/room',
-                element: <PrivateRoute><RoomConfiguration /></PrivateRoute>,
-            },
-            {
-                path: '/first-configuration',
-                element: <PrivateRoute><FirstConfigurationPage /></PrivateRoute>,
+                element: <PrivateRoute><RoomConfiguration /></PrivateRoute>, //TODO:find out what is this
             },
             {
                 path: '/simulation',

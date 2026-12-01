@@ -113,19 +113,21 @@ export function DeviceConfiguration({ backSection, endSection, isInitialConfigur
     }
 
 
-
-    useEffect(() => {
-        /*const ignoreType = ["device_tracker", "update", "sun", "weather", "forecast"]
-        const device_config = deviceList.filter(dev=>!dev.device_class in ignoreType).map((device) => ({
-            ...device,
-            category: device.category,
-            show: device.show
-        }));
-        setDeviceList(device_config)*/
-    }, [])
-
     return (
         <div className="xl:w-full 2xl:w-3/4 px-2 flex flex-col gap-4 mb-4 overflow-auto h-[80vh]">
+
+            {isInitialConfiguration &&
+                <div className="flex flex-col gap-1 items-center text-center pt-3 mt-2">
+                    <div className="flex flex-row gap-2 items-center">
+                        {getIcon("light", "size-8")}
+                        <h2 className="text-2xl font-bold">{t("first_configuration.devices.title")}</h2>
+                    </div>
+                    <p className="text-base text-gray-600 dark:text-gray-300">
+                        {t("first_configuration.devices.description")}
+                    </p>
+                </div>
+            }
+
             <div className="flex flex-col gap-1 bg-zinc-50 rounded-md">
                 <div>
                     <Table className="table-auto">
@@ -248,7 +250,7 @@ export function DeviceConfiguration({ backSection, endSection, isInitialConfigur
 
             {
                 isInitialConfiguration ?
-                    <div className="grid grid-cols-2 ">
+                    <div className="grid grid-cols-2 py-4">
                         <div className="flex justify-start">
                             <StyledButton onClick={() => backSection()}>
                                 {getIcon("arrow_left")}{t("Back")}

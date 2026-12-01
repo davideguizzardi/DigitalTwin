@@ -36,7 +36,7 @@ export default function DragDropFile({getRootProps,
         isDragAccept,
         isDragReject}){
 
-    const{t}=useLaravelReactI18n()
+    const{t}=useTranslation()
 
     const style = useMemo(() => ({
         ...baseStyle,

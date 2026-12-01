@@ -11,8 +11,8 @@ export const DeviceProvider = ({ children }) => {
 
   const fetchDevices = async () => {
     try {
-      const response = await virtualService.getDevicesByHome("casa_menicanin")
-      //const response = await deviceService.getAll()
+      //const response = await virtualService.getDevicesByHome("casa_menicanin")
+      const response = await deviceService.getAll()
       if (!response) throw new Error("Failed to fetch devices");
       const filtered_devices = response.filter(device => !removeType.includes(device.device_class) && device.name.toLowerCase() != "backup").map(device => device)
       setDeviceList(filtered_devices);

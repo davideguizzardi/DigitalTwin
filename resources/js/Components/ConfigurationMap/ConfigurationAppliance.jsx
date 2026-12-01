@@ -6,7 +6,7 @@ import DroppableLayer from "@/Components/ConfigurationMap/DroppableLayer";
 import { Modal } from "flowbite-react";
 import { useSwipeable } from "react-swipeable";
 import { backend, logsEvents } from "../Commons/Constants";
-import {useTranslation} from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { DeviceContext } from "../ContextProviders/DeviceProvider";
 import { StyledButton } from "../Commons/StyledBasedComponents";
 import { getIcon } from "../Commons/Constants";
@@ -247,93 +247,105 @@ export default function ConfigurationAppliance({ editMode, endSection, backSecti
 
 
     return (
-        <div className="relative flex size-full" ref={configRef} >
-            <div className="flex flex-col size-full px-2 justify-around">
-                <Modal size="3xl" show={openModal} onClose={() => setOpenModal(false)}>
-                    <Modal.Header>{t("Unconfigured Appliances")}</Modal.Header>
-                    <Modal.Body>
-                        <div className="flex flex-col h-3/6">
-                            <div className="flex w-full h-fit pb-4 gap-2 items-center">
-                                <p>{t("Those appliances are not configured")}</p>
-                            </div>
-                            <div className="w-full h-full">
-                                <ListAppliances appliances={unconfAppl} dragConstraints={configRef}
-                                    addAppl={addUnconfAppl} removeAppl={removeUnconAppl}
-                                />
-                            </div>
-                            <div className="flex items-center justify-around p-2 mt-2">
-                                <StyledButton className="text-lg" onClick={() => { setOpenModal(false) }}>{t("Cancel")}</StyledButton>
-                                <StyledButton className="text-lg" onClick={() => {
-                                    deleteUnconfAppl()
-                                    putApplOnFloor()
-                                    setOpenModal(false)
-                                    endSection()
-                                }}>{t("Save")}</StyledButton>
-                            </div>
+        <div className="flex flex-col gap-2 size-full" ref={configRef} >
+            <Modal size="3xl" show={openModal} onClose={() => setOpenModal(false)}>
+                <Modal.Header>{t("Unconfigured Appliances")}</Modal.Header>
+                <Modal.Body>
+                    <div className="flex flex-col h-3/6">
+                        <div className="flex w-full h-fit pb-4 gap-2 items-center">
+                            <p>{t("Those appliances are not configured")}</p>
                         </div>
-                    </Modal.Body>
-                </Modal>
-                <div className="flex w-full">
-                    <div className="w-3/5 h-full flex justify-center items-center">
-                        <div className="relative flex justify-center items-center shadow">
-                            <div {...handlerSwipe}>
-                                <AnimatePresence>
-                                    {maps[indexImg] &&
-                                        <motion.div className="floor flex w-full h-min" variants={variants}
-                                            initial="initial" animate="animate" exit="exit"
-                                            key={maps[indexImg].url}
-                                        >
-                                            <RoomMap image_url={`${backend}/${maps[indexImg].url}`} floor={maps[indexImg].floor} height_percent={70} />
-                                            <DroppableLayer isEditMode={editMode} dragConstraints={configRef}
-                                                listAppliancesPos={refApplOnfFloor.current} index={floor}
-                                                addAppl={addApplOnFloor} removeAppl={removeApplOnFloor}
-                                            />
-                                        </motion.div>
-                                    }
-                                </AnimatePresence>
-                            </div>
+                        <div className="w-full h-full">
+                            <ListAppliances appliances={unconfAppl} dragConstraints={configRef}
+                                addAppl={addUnconfAppl} removeAppl={removeUnconAppl}
+                            />
                         </div>
+                        <div className="flex items-center justify-around p-2 mt-2">
+                            <StyledButton className="text-lg" onClick={() => { setOpenModal(false) }}>{t("Cancel")}</StyledButton>
+                            <StyledButton className="text-lg" onClick={() => {
+                                deleteUnconfAppl()
+                                putApplOnFloor()
+                                setOpenModal(false)
+                                endSection()
+                            }}>{t("Save")}</StyledButton>
+                        </div>
+                    </div>
+                </Modal.Body>
+            </Modal>
+            {isInitialConfiguration &&
+                <div className="flex flex-col gap-1 items-center text-center py-2">
+                    <div className="flex flex-row gap-2 items-center">
+                        {getIcon("home_full", "size-8")}
+                        <h2 className="text-2xl font-bold dark:text-white">{t("first_configuration.appliances.title")}</h2>
+                    </div>
+                    <p className="text-base text-gray-600 dark:text-gray-300">
+                        {t("first_configuration.appliances.description")}
+                    </p>
+                </div>
+            }
+            <div className="grid grid-cols-5 w-full px-2">
 
-                        <motion.div className="flex flex-col justify-center items-center w-min m-2 p-1 rounded-full"
-                        >
-                            <p className="dark:text-white">{t("Floors")}</p>
-                            <ListButtons dataButtons={dataBtn} index={indexImg} />
-                        </motion.div>
-                    </div>
-                    <div className="w-2/5" style={{ height: "68vh" }}>
-                        <p className="text-center text-2xl dark:text-white">{t("Appliances")}</p>
-                        <ListAppliances appliances={unconfAppl} dragConstraints={configRef} isEditMode={true}
-                            addAppl={addUnconfAppl} removeAppl={removeUnconAppl}
-                        />
-                    </div>
+                <div className="col-span-2">
+                    <ListAppliances appliances={unconfAppl} dragConstraints={configRef} isEditMode={true}
+                        addAppl={addUnconfAppl} removeAppl={removeUnconAppl}
+                    />
                 </div>
 
-                {
-                    isInitialConfiguration ?
-                        <div className="grid grid-cols-2 ">
-                            <div className="flex justify-start">
-                                <StyledButton onClick={() => backSection()}>
-                                    {getIcon("arrow_left")}{t("Back")}
-                                </StyledButton>
-                            </div>
-
-                            <div className="flex justify-end">
-                                {deviceList.filter(d => d.show).length > 0 &&
-
-                                    <StyledButton onClick={() => { saveCallback() }}>
-                                        {t("Next")}{getIcon("arrow_right")}
-                                    </StyledButton>
+                <div className="col-span-3 h-full flex justify-center items-center">
+                    <div className="relative flex justify-center items-center shadow">
+                        <div {...handlerSwipe}>
+                            <AnimatePresence>
+                                {maps[indexImg] &&
+                                    <motion.div className="floor flex w-full h-min" variants={variants}
+                                        initial="initial" animate="animate" exit="exit"
+                                        key={maps[indexImg].url}
+                                    >
+                                        <RoomMap image_url={`${backend}/${maps[indexImg].url}`} floor={maps[indexImg].floor} height_percent={70} />
+                                        <DroppableLayer isEditMode={editMode} dragConstraints={configRef}
+                                            listAppliancesPos={refApplOnfFloor.current} index={floor}
+                                            addAppl={addApplOnFloor} removeAppl={removeApplOnFloor}
+                                        />
+                                    </motion.div>
                                 }
-                            </div>
+                            </AnimatePresence>
                         </div>
-                        :
-                        <div className="flex w-full h-min py-3 items-end justify-center">
-                            <StyledButton onClick={() => { saveCallback() }}>{t("Save")}</StyledButton>
-                        </div>
-                }
+                    </div>
+
+                    <motion.div className="flex flex-col justify-center items-center w-min m-2 p-1 rounded-full"
+                    >
+                        <p className="dark:text-white">{t("Floors")}</p>
+                        <ListButtons dataButtons={dataBtn} index={indexImg} />
+                    </motion.div>
+                </div>
+
+
 
 
             </div>
+
+            {
+                isInitialConfiguration ?
+                    <div className="grid grid-cols-2 ">
+                        <div className="flex justify-start">
+                            <StyledButton onClick={() => backSection()}>
+                                {getIcon("arrow_left")}{t("Back")}
+                            </StyledButton>
+                        </div>
+
+                        <div className="flex justify-end">
+                            {deviceList.filter(d => d.show).length > 0 &&
+
+                                <StyledButton onClick={() => { saveCallback() }}>
+                                    {t("Next")}{getIcon("arrow_right")}
+                                </StyledButton>
+                            }
+                        </div>
+                    </div>
+                    :
+                    <div className="flex w-full h-min py-3 items-end justify-center">
+                        <StyledButton onClick={() => { saveCallback() }}>{t("Save")}</StyledButton>
+                    </div>
+            }
 
         </div>
     )
