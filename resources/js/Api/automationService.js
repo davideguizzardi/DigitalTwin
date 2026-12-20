@@ -34,6 +34,21 @@ export const automationService = {
     return api.post(path, { automation });
   },
 
+
+  //---Current Automation ---
+
+  /**
+   * GET /automation/current
+   */
+    getCurrent: () =>api.get('/automation/current'),
+
+      /**
+   * POST /automation/current
+   * @param {*} automation - oggetto automation (struttura libera)
+   */
+  setCurrent: (automation) => api.post('/automation/current', { automation }),
+
+
   // --- Rulebot ---
 
   /**

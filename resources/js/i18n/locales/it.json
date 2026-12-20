@@ -155,7 +155,7 @@
   "Time is between": "L'ora è tra le ",
   "Time is before": "L'ora è prima delle ",
   "Time is after": "L'ora è dopo le",
-  ":device_name's :type": ":type di \":device_name\"",
+  "type_device": "{{type}} di \"{{device_name}}\"",
   "creationTitle": "Aggiungi una nuova automazione",
   "nameLabel": "Nome dell'automazione*",
   "namePlaceholder": "Inserisci qui il nome dell'automazione...",

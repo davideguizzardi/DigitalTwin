@@ -22,9 +22,10 @@ export default function DeviceRecord({ device,onClickFun }) {
                 }
                 <div className={"hidden md:flex flex-row gap-4 items-center justify-end " + (device.state != "" ? "" : "col-span-2")}>
                     {device.list_of_entities
-                        .filter(e => e.entity_id.startsWith('sensor') && e.entity_class != "energy")
+                        .filter(e => e.entity_id.startsWith('sensor'))
                         .sort((a, b) => a.entity_class > b.entity_class ? -1 : 1)
                         .map((sensor, index) => (
+                            index<3&&
                             <div className="flex flex-row gap-1 items-center" key={index}>
                                 {getIcon(sensor.entity_class)}
                                 {sensor.state} {sensor.unit_of_measurement != undefined && sensor.unit_of_measurement}

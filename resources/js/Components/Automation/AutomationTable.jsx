@@ -2,14 +2,17 @@ import { useState, useEffect } from "react";
 import { List, TextInput, Tooltip, Pagination, Drawer, DrawerHeader, DrawerItems } from "flowbite-react";
 import { CiSearch } from "react-icons/ci";
 import { Switch } from "@mui/material";
-import { AutomationDetails } from "./AutomationDetails";
+import { AutomationTab } from "./AutomationDetails";
 import { getIcon, } from "@/Components/Commons/Constants";
 import { StyledButton } from "@/Components/Commons/StyledBasedComponents";
-import {useTranslation} from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { automationService, serviceService } from "@/Api";
 import ToastNotification from "../Commons/ToastNotification";
 
-export function AutomationTable({ automation_context, openId = "", automationRefreshFun = () => { } }) {
+// onSelect(automation): when given, a click on a row calls it instead of opening the
+// details here. compact: list only (no details block, no side drawer), used inside
+// the chat's context drawer.
+export function AutomationTable({ automation_context, openId = "", automationRefreshFun = () => { }, onSelect, compact = false }) {
     const [automationList, setAutomationList] = useState([]);
     const [openAutomation, setOpenAutomation] = useState({});
     const [searchQuery, setSearchQuery] = useState("");
@@ -85,7 +88,7 @@ export function AutomationTable({ automation_context, openId = "", automationRef
     // Apply filtering and pagination
     const filteredAutomations = automationList
         .sort((a, b) => a.time < b.time ? -1 : 1)
-        .filter(a => a.name.toUpperCase().includes(searchQuery.toUpperCase()));
+        .filter(a => a.alias.toUpperCase().includes(searchQuery.toUpperCase()));
 
     const totalPages = Math.ceil(filteredAutomations.length / itemsPerPage);
     const paginatedAutomations = filteredAutomations.slice(
@@ -94,7 +97,7 @@ export function AutomationTable({ automation_context, openId = "", automationRef
     );
 
     return (
-        <div className="flex flex-col md:grid md:grid-cols-2 md:grid-rows-2 2xl:grid-cols-1 gap-5">
+        <div className={compact ? "flex flex-col gap-5" : "flex flex-col md:grid md:grid-cols-2 md:grid-rows-2 2xl:grid-cols-1 gap-5"}>
             <ToastNotification
                 message={t("Configuration saved successfully")}
                 isVisible={showToast}
@@ -102,11 +105,11 @@ export function AutomationTable({ automation_context, openId = "", automationRef
                 type={toastType}
             />
             <div className="flex flex-col gap-2 h-fit">
-                <div className="bg-zinc-50 text-gray-800 rounded-md p-2 text-center">
+                {/*                 <div className="bg-zinc-50 text-gray-800 rounded-md p-2 text-center">
                     <span className="text-lg font-semibold uppercase">
                         {t("Automations")}
                     </span>
-                </div>
+                </div> */}
                 <div>
                     <TextInput
                         id="device_search"
@@ -119,13 +122,13 @@ export function AutomationTable({ automation_context, openId = "", automationRef
                         }}
                     />
                 </div>
-                <div className="bg-zinc-50 text-gray-800 rounded-md">
+                <div className="bg-zinc-50 text-gray-800 rounded-md border">
                     <List unstyled className="divide-y divide-gray-300">
                         {paginatedAutomations.map(automation => (
                             <List.Item key={automation.id}>
                                 <div className="grid grid-cols-6 gap-8 items-center m-3 text-sm">
-                                    <div className="col-span-4 md:col-span-3 flex flex-row gap-3 hover:cursor-pointer items-center" onClick={() => setOpenAutomation(automation)}>
-                                        <p className={openAutomation === automation ? "font-bold" : "font-semibold"}>{automation.name}</p>
+                                    <div className="col-span-4 md:col-span-3 flex flex-row gap-3 hover:cursor-pointer items-center" onClick={() => onSelect ? onSelect(automation) : setOpenAutomation(automation)}>
+                                        <p className={openAutomation === automation ? "font-bold" : "font-semibold"}>{automation.alias || automation.name}</p>
                                         {automation.suggestions?.length > 0 && (
                                             <Tooltip content={t("Green suggestions are available")}>
                                                 {getIcon("info")}
@@ -172,17 +175,19 @@ export function AutomationTable({ automation_context, openId = "", automationRef
                 </div>
             </div>
 
-            <div className="">
-                <AutomationDetails automation_in={openAutomation} />
-            </div>
+            {!compact &&
+                <div className="">
+                    <AutomationTab automation_in={openAutomation} />
+                </div>
+            }
 
-            {is2xlOrLarger &&
+            {!compact && is2xlOrLarger &&
 
 
                 <Drawer className="w-[50vw] z-[200]" open={Object.keys(openAutomation).length > 0} onClose={() => setOpenAutomation({})} position="left">
                     <DrawerHeader title="" titleIcon={() => <></>} />
                     <DrawerItems>
-                        <AutomationDetails automation_in={openAutomation} />
+                        <AutomationTab automation_in={openAutomation} />
                     </DrawerItems>
                 </Drawer>
             }

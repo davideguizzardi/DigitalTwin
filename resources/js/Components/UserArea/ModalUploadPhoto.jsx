@@ -1,95 +1,149 @@
-import { useCallback } from "react";
+
+import { useCallback, useState, useEffect } from "react";
 import { Modal } from "flowbite-react";
-import { useState } from "react";
-import { useDropzone } from 'react-dropzone';
-import DragDropFile from '@/Components/ConfigurationMap/DragDropFile';
+import { useDropzone } from "react-dropzone";
+import DragDropFile from "@/Components/ConfigurationMap/DragDropFile";
 import { MdOutlineFileUpload } from "react-icons/md";
 import { StyledButton } from "../Commons/StyledBasedComponents";
-import { domain } from "../Commons/Constants";
 import { useTranslation } from "react-i18next";
-import Cookies from "js-cookie";
+import { userService } from "@/Api";
 
-export default function ModalUploadPhoto({ open = true, closeCallback }) {
-    const [file, setFile] = useState(null)
-    const { t } = useTranslation()
+export default function ModalUploadPhoto({
+    open = true,
+    closeCallback,
+    username,
+}) {
+    const [file, setFile] = useState(null);
+    const [uploading, setUploading] = useState(false);
+    const { t } = useTranslation();
 
-    const onDrop = useCallback(acceptedFiles => {
-        const firstFile = acceptedFiles.at(0);
-        setFile(Object.assign(firstFile, {
-            preview: URL.createObjectURL(firstFile)
-        }))
+    const onDrop = useCallback((acceptedFiles) => {
+        const firstFile = acceptedFiles[0];
+
+        if (firstFile) {
+            setFile(
+                Object.assign(firstFile, {
+                    preview: URL.createObjectURL(firstFile),
+                })
+            );
+        }
     }, []);
 
-    const { getRootProps,
+    // Clean up preview URL
+    useEffect(() => {
+        return () => {
+            if (file?.preview) {
+                URL.revokeObjectURL(file.preview);
+            }
+        };
+    }, [file]);
+
+    const {
+        getRootProps,
         getInputProps,
         isDragActive,
         isDragAccept,
-        isDragReject
+        isDragReject,
     } = useDropzone({
         onDrop,
-        accept: 'image/*'
-    })
+        accept: {
+            "image/*": [],
+        },
+        maxFiles: 1,
+    });
 
     const cancelCall = () => {
-        setFile(null)
-        closeCallback(false)
-    }
+        setFile(null);
+        closeCallback(false);
+    };
 
     const saveCall = async () => {
-        if (file === null) {
-            alert("Insert photo")
-        } else {
-            let formData = new FormData();
-            formData.append("profile", file)
-            await fetch(domain + "/sanctum/csrf-cookie", {
-                method: "GET",
-                credentials: "include"
-            });
-
-            const csrfToken = decodeURIComponent(Cookies.get("XSRF-TOKEN"));
-            const response = await fetch(`${domain}/api/user`, {
-                method: 'POST',
-                body: formData,
-                credentials: "include",
-                headers: {
-                    "X-Requested-With": "XMLHttpRequest",
-                    "X-XSRF-TOKEN": csrfToken,
-                }
-
-            })
-            const result = await response.json()
-            console.log(result)
-            setFile(null)
-            closeCallback(true)
-            window.location.reload(true)
+        if (!file) {
+            alert(t("Insert photo"));
+            return;
         }
-    }
+
+        if (!username) {
+            alert(t("Username is required"));
+            return;
+        }
+
+        try {
+            setUploading(true);
+
+            // Backend expects files: List[UploadFile]
+            // and usernames: List[str]
+            const response = await userService.uploadPhoto(
+                [file],
+                [username]
+            );
+
+            console.log("Photo uploaded:", response);
+
+            setFile(null);
+            closeCallback(true);
+
+            window.location.reload();
+
+        } catch (error) {
+            console.error("Photo upload failed:", error);
+            alert(t("Photo upload failed"));
+        } finally {
+            setUploading(false);
+        }
+    };
 
     return (
         <Modal size="3xl" show={open} onClose={cancelCall}>
-            <Modal.Header>{t("Upload Profile Photo")}</Modal.Header>
+            <Modal.Header>
+                {t("Upload Profile Photo")}
+            </Modal.Header>
+
             <Modal.Body>
                 <div className="flex flex-col h-3/6">
                     <div className="flex justify-center">
-                        {file ?
-                            <img className='max-w-full max-h-96' src={file.preview} alt={file.name} />
-                            :
-                            <DragDropFile getRootProps={getRootProps} getInputProps={getInputProps}
-                                isDragAccept={isDragAccept} isDragActive={isDragActive} isDragReject={isDragReject} />
-                        }
+                        {file ? (
+                            <img
+                                className="max-w-full max-h-96"
+                                src={file.preview}
+                                alt={file.name}
+                            />
+                        ) : (
+                            <DragDropFile
+                                getRootProps={getRootProps}
+                                getInputProps={getInputProps}
+                                isDragAccept={isDragAccept}
+                                isDragActive={isDragActive}
+                                isDragReject={isDragReject}
+                            />
+                        )}
                     </div>
-                    {file &&
+
+                    {file && (
                         <div className="flex items-center justify-around p-2 mt-2">
-                            <StyledButton onClick={cancelCall}>Cancel</StyledButton>
-                            <StyledButton className="flex flex-row items-center" variant="secondary" onClick={saveCall}>
+                            <StyledButton
+                                onClick={cancelCall}
+                                disabled={uploading}
+                            >
+                                {t("Cancel")}
+                            </StyledButton>
+
+                            <StyledButton
+                                className="flex flex-row items-center"
+                                variant="secondary"
+                                onClick={saveCall}
+                                disabled={uploading}
+                            >
                                 <MdOutlineFileUpload className="size-5" />
-                                {t("Upload photo")}
+
+                                {uploading
+                                    ? t("Uploading...")
+                                    : t("Upload photo")}
                             </StyledButton>
                         </div>
-                    }
+                    )}
                 </div>
-
             </Modal.Body>
         </Modal>
-    )
+    );
 }

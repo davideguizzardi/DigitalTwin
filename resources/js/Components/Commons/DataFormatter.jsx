@@ -11,19 +11,21 @@ export const DAYS = {
 };
 
 function formatDuration(duration, t) {
-    const hours = duration.hours || 0;
-    const minutes = duration.minutes || 0;
-    const seconds = duration.seconds || 0;
+    const elem = typeof duration === "string" ? duration.split(":") : [];
+
+    const hours = duration.hours ?? elem[0] ?? 0;
+    const minutes = duration.minutes ?? elem[1] ?? 0;
+    const seconds = duration.seconds ?? elem[2] ?? 0;
 
     const parts = [];
     if (hours > 0) {
-        parts.push(`${hours} ${t("hour" + (hours > 1 ? "s" : ""))}`);
+        parts.push(`${parseInt(hours).toFixed(0)} ${t("hour" + (hours > 1 ? "s" : ""))}`);
     }
     if (minutes > 0) {
-        parts.push(`${minutes} ${t("minute" + (minutes > 1 ? "s" : ""))}`);
+        parts.push(`${parseInt(minutes).toFixed(0)} ${t("minute" + (minutes > 1 ? "s" : ""))}`);
     }
     if (seconds > 0) {
-        parts.push(`${seconds} ${t("second" + (seconds > 1 ? "s" : ""))}`);
+        parts.push(`${parseInt(seconds).toFixed(0)} ${t("second" + (seconds > 1 ? "s" : ""))}`);
     }
 
     return parts.join(", ");
@@ -52,7 +54,7 @@ function formatNumericOrSensorDesc(obj, t) {
     let deviceName = obj.device_name || t("Unknown device");
     const typeKey = obj.type?.replace(/^is_/, "") || t("unknown type");
 
-    let description = t(":device_name's :type", {
+    let description = t("type_device", {
         device_name: deviceName,
         type: t(typeKey),
     });
@@ -271,7 +273,7 @@ export function formatServiceName(str) {
     return words.join(" ");
 }
 
-export function formatActionData(data,t) {
+export function formatActionData(data, t) {
     return (<ul className="list-disc ml-5 w-full">
         {data &&
             Object.keys(data).map((key) => (

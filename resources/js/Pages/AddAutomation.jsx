@@ -1,293 +1,591 @@
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 
-import { useState, useEffect } from "react";
-import { getIcon, DAYS } from "@/Components/Commons/Constants";
+import { Avatar, Label, TextInput, Textarea } from "flowbite-react";
+import AutomationView from "@/Components/Automation/AutomationView";
+import { diffToPills } from "@/Components/Automation/diffPills";
+import {
+    TriggerEditor,
+    ConditionsEditor,
+    ActionsEditor
+} from "@/Components/Automation/AutomationEditors";
+import {
+    normalize,
+    stripExpanded,
+    getTrigger,
+    validateAutomation,
+    buildPreview,
+    normalizeServices
+} from "@/Components/Automation/automationSchemas";
 
-import { TimePicker } from "@mui/x-date-pickers";
-import { Label, TextInput, List, Select, Textarea } from "flowbite-react";
-import { ServicePopup } from "@/Components/Automation/ServicePopup";
+import {
+    StyledDiv,
+    StyledButton
+} from "@/Components/Commons/StyledBasedComponents";
 
-import { AutomationSimulation } from "@/Components/Automation/AutomationSimulation";
-import { formatServiceName, formatActionData } from "@/Components/Commons/DataFormatter";
-
-import { StyledDiv, StyledButton } from "@/Components/Commons/StyledBasedComponents";
-
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { useTranslation } from "react-i18next";
 
-import { entityService, deviceService } from "@/Api";
+import {
+    entityService,
+    deviceService,
+    automationService,
+    llmService,
+    userService
+} from "@/Api";
+import UserSelect from "@/Components/Commons/UserSelect";
+
+import { backend, getIcon } from "@/Components/Commons/Constants";
+import ChatMarkdown from "@/Components/Automation/Chat";
+import ContextDrawer from "@/Components/Automation/ContextDrawer";
+import { streamChat, setChatContext, getChatContext } from "@/Components/Automation/llmStream";
+
+const createEmptyAutomation = () => ({
+    id: Math.floor(1000000000000 + Math.random() * 9000000000000),
+    alias: "",
+    description: "",
+    trigger: [],
+    condition: [],
+    action: [],
+    mode: "single"
+});
 
 
-export default function AddAutomation({ }) {
-    const { t } = useTranslation()
+const PILL_STYLE = {
+    added: "bg-green-100 text-green-800",
+    removed: "bg-red-100 text-red-800",
+    changed: "bg-amber-100 text-amber-800"
+};
+const PILL_SIGN = { added: "+", removed: "−", changed: "~" };
 
-    //Automations variable
-    const [automationName, setAutomationName] = useState("")
-    const [automationDescription, setAutomationDescription] = useState("")
-    const [automationTrigger, setAutomationTrigger] = useState([])
-    const [automationCondition, setAutomationCondition] = useState([])
-    const [automationAction, setAutomationAction] = useState([])
+// What the assistant changed, as small pills under its message.
+function DiffPills({ entry, ctx }) {
+    const { t } = useTranslation();
+    if (!entry) return null;
 
-    const [selectedTrigger, setSelectedTrigger] = useState("time")
-    const [sunOffset, setSunoffset] = useState(0)
-    const [daysList, setDaysList] = useState(Object.keys(DAYS))
-    const [entityList, setEntityList] = useState([])
-    const [deviceList, setDeviceList] = useState([])
-    const [openModal, setOpenModal] = useState(false)
-    const [selectedEntity, setSelectedEntity] = useState(null)
+    const pills = diffToPills(entry.diff, entry.snapshot, ctx, t);
+    if (pills.length === 0) return null;
 
-    const [servicesToAdd, setServiceToAdd] = useState({})
-    const [deviceIdToAdd, setDeviceIdToAdd] = useState({})
+    return (
+        <div className="mt-2 flex flex-row flex-wrap gap-1">
+            {pills.map(p => (
+                <span
+                    key={p.op + p.text}
+                    className={`rounded-full px-2 py-0.5 text-xs ${PILL_STYLE[p.op]}`}
+                >
+                    {PILL_SIGN[p.op]} {p.text}
+                </span>
+            ))}
+        </div>
+    );
+}
 
-    const [automation, setAutomation] = useState({})
-    const [simulateAutomationAddition, setSimulateAutomationAddition] = useState(false)
+export default function AddAutomation() {
+    const { t } = useTranslation();
 
-    function servicesClick(selectedId) {
-        setOpenModal(true)
-        let entity = entityList.filter(en => en.entity_id == selectedId)[0]
-        setSelectedEntity(entity)
+    const [users, setUsers] = useState([])
+
+    // `automation` is the single source of truth for rendering. Every change
+    // (manual or coming from the chat/LLM) goes through updateAutomation or
+    // setAutomation(normalize(...)).
+    const [automation, setAutomation] = useState(() =>
+        normalize(createEmptyAutomation())
+    );
+
+    const [editMode, setEditMode] = useState(false)
+
+    // The context drawer over the chat (see ContextDrawer): null = closed,
+    // { type, id: null } = a list, { type, id } = one item. A link in the
+    // chat opens it directly on its subject (automation:current included).
+    const [panel, setPanel] = useState(null);
+
+    const openRef = useCallback(ref => setPanel(ref), []);
+
+    // The person the caregiver is working for. The backend keeps it and tells the
+    // model on every turn; here we only send it when the select changes.
+    const [selectedUserId, setSelectedUserId] = useState(null);
+
+    const selectUser = useCallback(
+        async choice => {
+            // accepts a user object, an id, or null (clear)
+            const id = choice && typeof choice === "object" ? choice.id : choice;
+            const user = id == null ? null : users?.find(u => u.id === id) ?? null;
+            const previous = selectedUserId;
+            setSelectedUserId(user ? user.id : null);
+            try {
+                const result = await setChatContext(user);
+                // a different person starts a new conversation
+                if (result.reset) setMessages([]);
+            } catch (e) {
+                console.error("Could not send the selected user to the assistant:", e);
+                setSelectedUserId(previous);      // keep the select in step with the backend
+            }
+        },
+        [users, selectedUserId]
+    );
+
+    // After a reload, show the selection the backend still has.
+    useEffect(() => {
+        getChatContext()
+            .then(c => setSelectedUserId(c.user_id ?? null))
+            .catch(e => console.error(e));
+    }, []);
+
+    const [entityList, setEntityList] = useState([]);
+    const [deviceList, setDeviceList] = useState([]);
+
+    // Service catalog keyed by entity_id: { entity_id: { service: def } }.
+    // Filled by loadServices(), which the action editor calls when a device
+    // is selected (using the device's state_entity_id).
+    const [serviceMap, setServiceMap] = useState({});
+    const serviceRequests = useRef(new Map());
+    const mounted = useRef(true);
+
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
+
+    // Fetch the services of one entity. One request per entity (cached, also
+    // while in flight); resolves to the services, or undefined on failure
+    // (a failed request is forgotten so the next call retries).
+    const loadServices = useCallback(async entityId => {
+        if (!entityId) return undefined;
+
+        if (!serviceRequests.current.has(entityId)) {
+            const request = entityService
+                .getServices(entityId)
+                .then(res => {
+                    const services = normalizeServices(res);
+                    if (!services) {
+                        throw new Error("Unexpected services response");
+                    }
+
+                    if (mounted.current) {
+                        setServiceMap(prev => ({
+                            ...prev,
+                            [entityId]: services
+                        }));
+                    }
+
+                    return services;
+                })
+                .catch(error => {
+                    serviceRequests.current.delete(entityId);
+                    console.error(
+                        `Error loading services for ${entityId}:`,
+                        error
+                    );
+                    return undefined;
+                });
+
+            serviceRequests.current.set(entityId, request);
+        }
+
+        return serviceRequests.current.get(entityId);
+    }, []);
+
+    const [messages, setMessages] = useState([]);
+    const [newMessage, setNewMessage] = useState("");
+    const [isAnswering, setIsAnswering] = useState(false);
+
+    const ctx = useMemo(
+        () => ({
+            devices: deviceList,
+            entities: entityList,
+            services: serviceMap,
+            loadServices
+        }),
+        [deviceList, entityList, serviceMap, loadServices]
+    );
+
+    const preview = useMemo(
+        () => buildPreview(automation, ctx),
+        [automation, ctx]
+    );
+
+
+    // Load the automation being edited and the chat history.
+    useEffect(() => {
+        const pullCurrent = async () => {
+            const current = await automationService.getCurrent();
+            if (current) {
+                setAutomation(normalize(current));
+            }
+
+            const msgs = await llmService.getMessages();
+            setMessages(msgs.messages || []);
+        };
+
+        pullCurrent();
+    }, []);
+
+
+    // Load entities and devices.
+    useEffect(() => {
+        let cancelled = false;
+
+        async function pullData() {
+            try {
+                const entities = await entityService.getAll();
+                const devices = await deviceService.getAll(false);
+                const users = await userService.getUsers()
+
+                if (cancelled) return;
+                setEntityList(entities);
+                setDeviceList(devices);
+                setUsers(users)
+
+            } catch (error) {
+                console.error("Error loading automation data:", error);
+            }
+        }
+
+        pullData();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+
+    // -----------------------------------------------------------------------
+    // Updates
+    // -----------------------------------------------------------------------
+
+    // Persist + render. Manual edits invalidate the backend "expanded_*"
+    // metadata (names, etc.), so those are dropped; the preview rebuilds
+    // them locally.
+    function updateAutomation(next) {
+        const cleaned = stripExpanded(normalize(next));
+        automationService.setCurrent(cleaned);
+        setAutomation(cleaned);
+    }
+
+    function patchAutomation(patch) {
+        updateAutomation({ ...automation, ...patch });
     }
 
 
-    function getDeviceName(device_id) {
-        const device = deviceList.filter(dev => dev.device_id == device_id)[0]
-        return device.name_by_user ? device.name_by_user : device.name
-    }
+    function buildAutomation() {
 
-    function buildAutomation(e) {
-        if (e)
-            e.preventDefault()
-
-        // Validation: Check if trigger and action are provided
-        if (!automationTrigger || automationTrigger.length === 0) {
-            //alert(t("triggerRequired"));
+        const errors = validateAutomation(automation, ctx);
+        if (errors.length > 0) {
+            alert(t(errors[0]));
             return;
         }
 
-        if (!automationAction || automationAction.length === 0) {
+        if (!automation.action?.length) {
             alert(t("actionRequired"));
             return;
         }
-        let automation = {}
-        automation["id"] = Math.floor(1000000000000 + Math.random() * 9000000000000) //produce a random 13 digit int
-        automation["alias"] = automationName
-        automation["description"] = automationDescription
-        automation["trigger"] = automationTrigger
-        automation["condition"] = automationCondition
-        automation["action"] = automationAction
-        automation["mode"] = "single"
-
-        setAutomation(automation)
-        setSimulateAutomationAddition(true)
-        return automation
+        const { meta, ...metalessAutomation } = automation
+        automationService.add(metalessAutomation)
+        return automation;
     }
 
-    function handleTimeChange(value) {
-        setAutomationTrigger([{
-            "platform": "time",
-            "at": value.format("HH:mm")
-        }])
-    }
 
-    function handleSunChange(event_type, offset = undefined) {
-        setSelectedTrigger(event_type)
-        setAutomationTrigger([
-            {
-                "platform": "sun",
-                "event": event_type,
-                "offset": offset ? offset : sunOffset
+    // -----------------------------------------------------------------------
+    // Chat
+    // -----------------------------------------------------------------------
+
+    // { [message index]: { diff, snapshot } } for the assistant's replies
+    const [diffs, setDiffs] = useState({});
+
+    // What the assistant is doing right now ("Checking the automation…").
+    const [status, setStatus] = useState(null);
+
+    const sendMessage = async () => {
+        const text = newMessage;
+
+        setMessages(prev => [...prev, { role: "user", content: text }]);
+        setNewMessage("");
+        setIsAnswering(true);
+        setStatus(null);
+
+        let final = null;     // the "message" event: the answer
+        let failure = null;   // an "error" event, or the request failing
+
+        try {
+            await streamChat(text, event => {
+                switch (event.type) {
+                    case "tool_call":
+                        setStatus(t("Checking the automation…"));
+                        break;
+                    case "validation_failed":
+                        setStatus(t("Fixing {{count}} problem(s)…", { count: event.count }));
+                        break;
+                    case "saved":
+                        // visible right away, before the answer is written
+                        setAutomation(normalize(event.automation));
+                        setStatus(t("Saved. Writing the answer…"));
+                        break;
+                    case "message":
+                        final = event;
+                        break;
+                    case "error":
+                        console.error("Chat error:", event.code, event.detail);
+                        failure = event;
+                        break;
+                    default:
+                        break;
+                }
+            });
+        } catch (error) {
+            console.error("Chat stream failed:", error);
+            failure = failure ?? { code: "failed" };
+        }
+
+        try {
+            // The history is the source of truth for the messages (it also has their links).
+            const msgs = await llmService.getMessages();
+            const list = msgs.messages || [];
+
+            if (final) {
+                if (final.saved) {
+                    setAutomation(normalize(final.automation));
+                }
+                // The reply is the last message of the history. The snapshot is the
+                // automation after the answer: the pills read names from it.
+                if (final.diff && list.length > 0) {
+                    setDiffs(prev => ({
+                        ...prev,
+                        [list.length - 1]: {
+                            diff: final.diff,
+                            snapshot: normalize(final.automation)
+                        }
+                    }));
+                }
+                setMessages(list);
+            } else {
+                // No answer arrived (error, dropped connection): resync with the server.
+                const current = await automationService.getCurrent();
+                if (current) {
+                    setAutomation(normalize(current));
+                }
+                setMessages(
+                    failure
+                        ? [...list, {
+                            role: "assistant",
+                            content: failure.code === "busy"
+                                ? t("I'm still working on your previous message.")
+                                : t("Something went wrong. Please try again.")
+                        }]
+                        : list
+                );
             }
-        ])
-    }
-
-    function handleDaysChange(day) {
-        let newList = daysList.slice()
-        const index = newList.indexOf(day);
-
-        if (index === -1) {
-            // Element is not present, so add it
-            newList.push(day);
-        } else {
-            // Element is present, so remove it
-            newList.splice(index, 1);
+        } finally {
+            setIsAnswering(false);
+            setStatus(null);
         }
-        setDaysList(newList)
-        setAutomationCondition([{
-            "condition": "time",
-            "weekday": newList
-        }])
-    }
+    };
 
-    useEffect(() => {
-        if (Object.keys(servicesToAdd).length > 0) {
-            let newActions = automationAction.slice()
-            let action = {
-                "metadata": {},
-                "target": {
-                    "device_id": deviceIdToAdd
-                },
-                ...servicesToAdd
-            }
-            newActions.push(action)
-            setAutomationAction(newActions)
-        }
-    }, [servicesToAdd])
-
-    useEffect(() => {
-        const pullData= async()=>{
-
-            var data = await entityService.getAll()
-            setEntityList(data)
-            data = await deviceService.getAll(false)
-            setDeviceList(data)
-        }
-        pullData()
-    }, [])
-
-    useEffect(() => {
-        buildAutomation(null)
-    }, [automationAction])
 
 
     return (
-        <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <div className="grid grid-cols-1 gap-3 p-5">
-                <ServicePopup open={openModal} selectedEntity={selectedEntity} entityList={entityList} closeFun={() => setOpenModal(false)} submitFun={setServiceToAdd} />
-                <StyledDiv variant="primary" className="">
-                    <form className="flex flex-col gap-3" onSubmit={buildAutomation}>
-                        <h1 className="font-[Inter] font-light text-xl">{t("creationTitle")}</h1>
-                        <div className="block">
-                            <Label htmlFor="name" value={t("nameLabel")} />
-                            <TextInput id="name" type="text" placeholder={t("namePlaceholder")}
-                                onKeyUp={(value) => setAutomationName(value.target.value)} required />
-                        </div>
-                        <div className="block">
-                            <Label htmlFor="description" value={t("descriptionLabel")} />
-                            <Textarea id="description" type="text" placeholder={t("descriptionPlaceholder")}
-                                onKeyUp={(value) => setAutomationDescription(value.target.value)} rows={4} />
-                        </div>
-                        <div className="flex flex-row gap-3 items-center">
-                            <div className="block">
-                                <Label htmlFor="trigger" value={t("triggerLabel")} />
-                                <div className="flex flex-row gap-3">
-                                    <StyledButton variant="primary" className={(selectedTrigger == "time" ? "bg-lime-400" : "bg-neutral-50")}
-                                        onClick={() => setSelectedTrigger("time")}>
-                                        {t("time")} {getIcon("time", "ml-2 size-5")}
-                                    </StyledButton>
-                                    <StyledButton variant="secondary" className={(selectedTrigger == "sunset" ? "bg-lime-400" : "bg-neutral-50")}
-                                        onClick={() => handleSunChange("sunset", 0)}>
-                                        {t("sunset")} {getIcon("sunset", "ml-2 size-5")}
-                                    </StyledButton>
-                                    <StyledButton variant="secondary" className={(selectedTrigger == "sunrise" ? "bg-lime-400" : "bg-neutral-50")}
-                                        onClick={() => handleSunChange("sunrise", 0)}>
-                                        {t("sunrise")} {getIcon("sunrise", "ml-2 size-5")}
-                                    </StyledButton>
-                                </div>
-                            </div>
-                            <div className="block">
-                                <Label htmlFor="trigger" value={selectedTrigger == "time" ? t("atLabel") : t("offsetLabel")} />
-                                <div>
+        <div className="grid grid-cols-2 gap-3 p-5 h-[95vh]">
+            {automation && Object.keys(automation).length > 0 &&
 
-                                    {selectedTrigger == "time" &&
-                                        <TimePicker ampm={false} size="small" onChange={(value) => handleTimeChange(value)}
-                                            sx={{ ".css-nxo287-MuiInputBase-input-MuiOutlinedInput-input": { height: "0.9rem" } }}
+
+                <StyledDiv variant="primary" className="flex flex-col gap-2 max-h-[95vh]">
+                    <div className="flex flex-row gap-2 justify-between">
+                        <StyledButton
+                            variant="secondary"
+                            className={``}
+                            onClick={() => setEditMode(!editMode)}
+                        >
+                            {editMode ?
+                                <>
+
+                                    {getIcon("check")}
+                                </>
+                                :
+                                <>
+                                    {getIcon("edit")}
+
+                                </>
+                            }
+                        </StyledButton>
+                        <StyledButton
+                            variant="primary"
+                            onClick={()=>buildAutomation()}
+                            >
+                                <div className="flex flex-row gap-4 items-center">
+                                {getIcon("save")}
+                                {t("Save Automation")}
+                                </div>
+                            </StyledButton>
+                    </div>
+                    <div className="flex-1 flex overflow-y-scroll">
+                        <form
+                            className="flex flex-col gap-3 w-full"
+                        >
+
+
+                            {/* Automation name */}
+                            <div className="block">
+                                {editMode ?
+
+                                    <>
+                                        <Label htmlFor="name" value={t("nameLabel")} />
+
+                                        <TextInput
+                                            id="name"
+                                            type="text"
+                                            placeholder={t("namePlaceholder")}
+                                            value={automation.alias || ""}
+                                            onChange={event =>
+                                                patchAutomation({ alias: event.target.value })
+                                            }
+                                            required
                                         />
-                                    }
-                                    {(selectedTrigger == "sunset" || selectedTrigger == "sunrise") &&
-                                        <TextInput id="offset" type="number" min={-5 * 3600} max={5 * 3600} placeholder="0"
-                                            onChange={(value) => {
-                                                setSunoffset(value.target.value);
-                                                handleSunChange(selectedTrigger, value.target.value)
-                                            }} />
-                                    }
-                                </div>
-                            </div>
-
-                        </div>
-                        <div className="block">
-                            <Label htmlFor="days" value={t("daysLabel")} />
-                            <div className="flex flex-row gap-2">
-                                {
-                                    Object.keys(DAYS).map(day => (
-                                        <StyledButton variant="secondary" className={daysList.includes(day) ? "bg-lime-400 scale-100" : "bg-neutral-50 scale-90 hover:scale-100"}
-                                            onClick={() => handleDaysChange(day)}>
-                                            {t(DAYS[day].name)}
-                                        </StyledButton>
-                                    ))
+                                    </>
+                                    :
+                                    <h1 className="text-xl font-semibold">
+                                        {automation.alias}
+                                    </h1>
                                 }
                             </div>
-                        </div>
-                        <div className="flex flex-col gap-5 mt-10">
+
+
+                            {/* Automation description */}
                             <div className="block">
 
-                                <Label htmlFor="newaction" value={t("addActionLabel")} />
-                                <div className="flex flex-row gap-2">
+                                {editMode ?
+                                    <>
 
-                                    <Select onChange={(sel) => setDeviceIdToAdd(sel.target.value)}>
-                                        {
-                                            deviceList?.filter(dev=>dev.show).map(dev => (
-                                                <option value={dev.device_id} key={dev.device_id}>{dev.name}</option>
-                                            ))
+                                        <Label
+                                            htmlFor="description"
+                                            value={t("descriptionLabel")}
+                                        />
+
+                                        <Textarea
+                                            id="description"
+                                            placeholder={t("descriptionPlaceholder")}
+                                            value={automation.description || ""}
+                                            onChange={event =>
+                                                patchAutomation({
+                                                    description: event.target.value
+                                                })
+                                            }
+                                            rows={3}
+                                        />
+                                    </>
+                                    :
+                                    <p className="mb-4">
+                                        {automation.description}
+                                    </p>
+                                }
+                            </div>
+
+
+
+
+
+                            {editMode ? (
+                                <div className="flex flex-col gap-5">
+
+                                    <TriggerEditor
+                                        value={getTrigger(automation)}
+                                        ctx={ctx}
+                                        onChange={trigger =>
+                                            patchAutomation({ trigger: trigger ? [trigger] : [] })
                                         }
-                                    </Select>
-                                    <StyledButton variant="secondary" className="bg-green-200 hover:bg-green-300 "
-                                        onClick={() => servicesClick(deviceList.filter(el => el.device_id == deviceIdToAdd)[0].state_entity_id)}
-                                    >
-                                        {getIcon("plus")}
-                                    </StyledButton>
+                                    />
+
+                                    <ConditionsEditor
+                                        value={automation.condition}
+                                        ctx={ctx}
+                                        onChange={condition =>
+                                            patchAutomation({ condition })
+                                        }
+                                    />
+
+                                    <ActionsEditor
+                                        value={automation.action}
+                                        ctx={ctx}
+                                        onChange={action =>
+                                            patchAutomation({ action })
+                                        }
+                                    />
+
                                 </div>
-                            </div>
-                            <div className="block">
-                                <Label htmlFor="actions" value={t("actionsLabel")} />
-                                <List unstyled className="divide-y divide-gray-300 text-gray-800">
-                                    {
-                                        automationAction.map((action_el, index) => (
-                                            <List.Item key={action_el.target.device_id} >
-                                                <div className="grid grid-cols-2 rounded-md p-2">
+                            ) : (
+                                <AutomationView
+                                    automation={automation}
+                                    ctx={ctx}
+                                    // later, to edit one sentence at a time instead of
+                                    // switching to the editor: onChange={patchAutomation}
+                                />
+                            )}
 
-                                                    <div className="flex flex-row items-center gap-10 col-span-1">
-                                                        {getIcon(action_el.service.split(".")[0])}
-                                                        <div className="flex flex-col items-start">
-
-                                                            {t(formatServiceName(action_el.service.split(".")[1]))}{` "${getDeviceName(action_el.target.device_id)}"`}
-                                                            {formatActionData(action_el.data, t)}
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex flex-row justify-end items-end col-span-1 ">
-                                                        <StyledButton variant="delete" onClick={() => setAutomationAction(automationAction.filter((el, ind) => ind != index))}>
-                                                            {getIcon("delete")}
-                                                        </StyledButton>
-                                                    </div>
-
-
-                                                </div>
-                                            </List.Item>
-                                        ))
-                                    }
-                                </List>
-                            </div>
-                        </div>
-                        <StyledButton type="submit" variant={"primary"}
-                            onClick={(ev) => buildAutomation(ev)}
-                        >
-                            {t("buildAutomationButton")}
-                        </StyledButton>
-                    </form>
-                </StyledDiv>
-                {/*<div className="flex flex-col gap-3">
-                {simulateAutomationAddition &&
-                    <div className="col-span-2">
-                        <AutomationSimulation automation_to_simulate={JSON.stringify(automation)} />
+                        </form>
                     </div>
-                }
-</div>
-                */}
-                {Object.keys(automation).length > 0 &&
+                </StyledDiv>
 
-                    <Textarea id="automation" placeholder="automation" rows={30} value={JSON.stringify(automation, null, 4)} readOnly />
+            }
+            <StyledDiv className="flex flex-col gap-4 max-h-[95vh]">
 
-                }
-            </div >
-        </LocalizationProvider>
-    )
+                <ContextDrawer
+                    panel={panel}
+                    setPanel={setPanel}
+                    ctx={ctx}
+                    users={users}
+                    preview={preview}
+                />
+
+
+
+                {/* Chat */}
+                <div className={`flex-1 flex flex-col gap-3 justify-end overflow-y-auto overflow-x-hidden`}>
+
+                    <div className="flex-auto flex flex-col gap-5 items-end overflow-y-scroll">
+                        {messages.map((msg, index) => (
+                            <div key={index} className={`${index % 2 === 1 ? "text-start  w-full" : "bg-lime-200 w-[70%]"} p-4 rounded-md`}>
+                                {msg.role === "assistant" ? (
+                                    <ChatMarkdown onOpenRef={openRef}>
+                                        {msg.content}
+                                    </ChatMarkdown>
+                                ) : (
+                                    msg.content
+                                )}
+                                <DiffPills entry={diffs[index]} ctx={ctx} />
+                            </div>
+                        ))}
+
+                        {isAnswering && (
+                            <div className="bg-gray-100 p-2 rounded-md">
+                                {status || t("answering")}
+                            </div>
+                        )}
+                    </div>
+
+
+                    <div className=" relative items-center">
+                        <TextInput
+                            onChange={e => setNewMessage(e.target.value)}
+                            value={newMessage}
+                            disabled={isAnswering}
+                            className="sticky bottom-0"
+                            onKeyDown={e => {
+                                if (e.key === "Enter" && newMessage.trim() !== "") {
+                                    sendMessage();
+                                }
+                            }}
+                        />
+                        <StyledButton
+                            variant="seemless"
+                            className="absolute inset-y-0 right-0"
+                            onClick={() => newMessage.trim() !== "" && sendMessage()}
+                        >
+                            {getIcon("send")}
+                        </StyledButton>
+
+                    </div>
+                    <UserSelect users={users} value={selectedUserId} onChange={selectUser} />
+                </div>
+
+            </StyledDiv>
+        </div>
+    );
 }

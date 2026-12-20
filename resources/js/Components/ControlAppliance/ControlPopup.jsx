@@ -17,7 +17,7 @@ import { Link } from "react-router-dom"
 
 
 
-function ControlSelector({ device, user, errorFun, refreshDevice }) {
+export function ControlSelector({ device, user, errorFun, refreshDevice }) {
   switch (device.device_class) {
     case "switch":
     case "remote":
@@ -97,7 +97,7 @@ export default function ControlPopup({ openDevice }) {
       }
     }
 
-    if (Object.keys(openDevice).length > 0) {
+    if (openDevice && Object.keys(openDevice).length > 0) {
       fetchAutomationContext()
       fetchGroupContext()
     }
@@ -105,7 +105,7 @@ export default function ControlPopup({ openDevice }) {
 
   useEffect(() => {
     setDevice(openDevice)
-    setOpen(Object.keys(openDevice).length > 0)
+    setOpen(Object.keys(openDevice? openDevice:{}).length > 0)
   }, [openDevice]);
 
   const refreshDevice = async () => {

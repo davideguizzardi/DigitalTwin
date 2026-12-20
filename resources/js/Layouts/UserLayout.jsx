@@ -13,7 +13,7 @@ import { authService, logService } from "@/Api";
 export const UserContext = createContext({});
 
 // Route che non mostrano Navbar/Sidebar (layout a schermo intero)
-const FULLSCREEN_ROUTES = ["/first-configuration"];
+const FULLSCREEN_ROUTES = ["/first-configuration","/automation_add"];
 
 export function UserLayout() {
     const [userState, setUserState] = useState({});

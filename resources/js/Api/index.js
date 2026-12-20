@@ -21,3 +21,4 @@ export { calendarService } from './calendarService.js';
 export { logService } from './logService.js';
 export { predictionService } from './predictionService.js';
 export { healthService } from './healthService.js';
+export { llmService } from './llmService.js';

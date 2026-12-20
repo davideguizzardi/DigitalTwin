@@ -15,26 +15,26 @@ const {t} = useTranslation()
         <StatCard
           icon={getIcon("money")}
           title={t("Monthly cost")}
-          value={`${monthlyCost.toFixed(2)} €/`}
+          value={`${monthlyCost?.toFixed(2)} €/`}
           subtitle={t("Month")}
         />
       ) : (
         <StatCard
           icon={getIcon("money")}
           title={t("Execution cost")}
-          value={`${minCost.toFixed(2)}~${maxCost.toFixed(2)} €/`}
+          value={`${minCost.toFixed(2)}~${maxCost?.toFixed(2)} €/`}
           subtitle={t("Run")}
         />
       )}
       <StatCard
         icon={getIcon("power")}
         title={t("Power usage")}
-        value={`${powerDrawn.toFixed(2)} W`}
+        value={`${powerDrawn?.toFixed(2)} W`}
       />
       <StatCard
         icon={getIcon("energy")}
         title={t("Consumption")}
-        value={`${energyConsumption.toFixed(2)} Wh`}
+        value={`${energyConsumption?.toFixed(2)} Wh`}
       />
     </div>
   );

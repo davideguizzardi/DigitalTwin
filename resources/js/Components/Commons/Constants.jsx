@@ -3,7 +3,7 @@ import {
     FaLeaf, FaDoorOpen, FaFan, FaCalendar, FaRobot,FaKey,
     FaWindowMaximize, FaBell, FaCamera, FaIceCream, FaShieldAlt, FaTint, FaLock,
     FaUnlock, FaWindowClose, FaEye, FaEyeSlash, FaCheck,
-    FaInfoCircle, FaSave, FaRunning
+    FaInfoCircle, FaSave, FaRunning,FaMobile
 } from "react-icons/fa";
 
 
@@ -83,6 +83,8 @@ import { MdFileUpload } from "react-icons/md";
 import { IoMdClose } from "react-icons/io";
 import { SiHomeassistant } from "react-icons/si";
 import { MdMeetingRoom, MdDevices } from "react-icons/md";
+
+import { RiSendPlane2Line } from "react-icons/ri";
 
 
 
@@ -210,6 +212,8 @@ export const iconMap = {
     change: (className) => <BsArrowCounterclockwise gMessage className={className} />,
     graph: (className) => <GoGraph gMessage className={className} />,
     key: (className) => <FaKey className={className} />,
+    mobile_app: (className) => <FaMobile className={className}/>,
+    send: (className)=><RiSendPlane2Line className={className}/>
 }
 
 export const DevicesTypes = {

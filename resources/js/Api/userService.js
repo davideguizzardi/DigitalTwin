@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, apiUpload } from './api.js';
 
 export const userService = {
   // --- Preferences ---
@@ -34,4 +34,24 @@ export const userService = {
 
   /** DELETE /user/{user_id} — elimina preferenze e dati utente */
   deleteUser: (userId) => api.delete(`/user/${userId}`),
+
+
+  /**
+   * POST /user/photo
+   * @param {File[]} files
+   * @param {string[]} usernames
+   */
+  uploadPhoto: (files, usernames) => {
+    const formData = new FormData();
+
+    files.forEach((file) => {
+      formData.append("files", file);
+    });
+
+    usernames.forEach((username) => {
+      formData.append("usernames", username);
+    });
+
+    return apiUpload("/user/photo", formData);
+  },
 };
