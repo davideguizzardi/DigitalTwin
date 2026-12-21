@@ -14,11 +14,11 @@ const UserSelect = ({ users = [], onChange }) => {
     };
 
     return (
-        <div className="relative w-full max-w-sm">
+        <div className="relative max-w-md">
             {/* Selected user */}
             <div
                 onClick={() => setIsOpen(!isOpen)}
-                className="flex items-center justify-between gap-3 p-2 border rounded-lg cursor-pointer hover:bg-gray-50"
+                className="flex items-center justify-between gap-3 p-2 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50"
             >
                 {selectedUser ? (
                     <div className="flex items-center gap-2">

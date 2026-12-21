@@ -9,4 +9,7 @@ export const llmService = {
 
   /** GET /llm/messages */
   getMessages: () => api.get('/llm/messages'),
+
+  /** DELETE /llm/messages */
+  deleteMessages: () => api.delete('/llm/messages'),
 };

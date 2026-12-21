@@ -7,6 +7,8 @@
 // Text pieces are passed through t(), and the keys are plain English, so
 // i18next falls back to the English text until you add translations.
 
+import i18n from "i18next";
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -294,8 +296,7 @@ export const TRIGGER_KINDS = {
                     { text: "to" },
                     { field: "to", type: "select", options: ON_OFF }
                 ]
-            },
-            FOR_GROUP
+            }
         ],
         isValid: v => !!firstEntity(v.entity_id)
     },
@@ -501,6 +502,27 @@ export const ACTION_KINDS = {
         }
     },
 
+    tts: {
+        label: "Spoken message",
+        description: "Say a message aloud on a speaker",
+        icon: "tts",
+        // Hidden while the system has no text-to-speech device.
+        available: ctx => !!ttsDevice(ctx.devices),
+        create: ctx => ({
+            action: "tts.speak",
+            metadata: {},
+            data: {
+                cache: true,
+                ...(speakerChoices(ctx.devices, ctx.entities)[0]
+                    ? { media_player_entity_id: speakerChoices(ctx.devices, ctx.entities)[0].entity_id }
+                    : {}),
+                message: "",
+                language: defaultTtsLanguage()
+            },
+            target: { device_id: ttsDevice(ctx.devices)?.device_id }
+        })
+    },
+
     notify: {
         label: "Notification",
         description: "Send a notification to a phone",
@@ -522,7 +544,10 @@ export const ACTION_KINDS = {
 // device is recognised as a phone, every device is offered so the action can
 // still be built.
 export const isPhoneDevice = d =>
-    [d?.domain, d?.integration, d?.platform].includes("mobile_app");
+    [d?.domain, d?.integration, d?.platform].includes("mobile_app") ||
+    d?.category === "notify" ||
+    d?.device_class === "notify" ||
+    d?.state_entity_id?.startsWith("notify.");
 
 export function phoneChoices(devices = []) {
     const phones = devices.filter(isPhoneDevice);
@@ -533,10 +558,63 @@ export function phoneChoices(devices = []) {
 export const isNotifyAction = a =>
     a?.domain === "mobile_app" && a?.type === "notify";
 
+// Spoken message: a plain tts.speak service call that the UI presents in a
+// simpler way:
+//   action: tts.speak, metadata: {}, target: {device_id: <tts device>},
+//   data: {cache: true, media_player_entity_id, message, language}
+export const isTtsAction = a => a?.action === "tts.speak";
+
+// The text-to-speech device. There is usually only one, so the first is used
+// and the caregiver never sees it. TODO: adjust if your device list marks it
+// differently (this looks at the domain of the main entity).
+export const isTtsDevice = d =>
+    d?.state_entity_id?.startsWith("tts.") || d?.domain === "tts";
+
+export const ttsDevice = (devices = []) => devices.find(isTtsDevice);
+
+// Speakers: media players as {entity_id, label}. They come from the devices
+// (the label is the device's name, e.g. "Ufficio", since the entity itself often
+// has no name); media_player entities without a device are added by their label.
+export function speakerChoices(devices = [], entities = []) {
+    const fromDevices = devices
+        .filter(d => domainOf(d.state_entity_id) === "media_player")
+        .map(d => ({ entity_id: d.state_entity_id, label: d.name_by_user || d.name || d.state_entity_id }));
+
+    const known = new Set(fromDevices.map(x => x.entity_id));
+    const extra = entities
+        .filter(e => domainOf(e.entity_id) === "media_player" && !known.has(e.entity_id))
+        .map(e => ({ entity_id: e.entity_id, label: entityLabel(e) }));
+
+    return [...fromDevices, ...extra];
+}
+
+export const speakerName = (entityId, devices = [], entities = []) =>
+    speakerChoices(devices, entities).find(x => x.entity_id === entityId)?.label ?? entityId;
+
+// Languages offered for spoken messages (language code -> name shown to the caregiver).
+export const TTS_LANGUAGES = ["it", "en", "fr", "de", "es"];
+
+export function languageName(code, uiLanguage = i18n.language) {
+    try {
+        const name = new Intl.DisplayNames([uiLanguage || "en"], { type: "language" }).of(code);
+        return name ? name.charAt(0).toUpperCase() + name.slice(1) : code;
+    } catch {
+        return code;
+    }
+}
+
+// The app's language when it can be spoken, otherwise English.
+export function defaultTtsLanguage() {
+    const code = String(i18n.language || "").slice(0, 2).toLowerCase();
+    return TTS_LANGUAGES.includes(code) ? code : "en";
+}
+
 export const kindOfAction = a =>
     isNotifyAction(a)
         ? "notify"
-        : a && (a.service || a.action || a.target)
+        : isTtsAction(a)
+            ? "tts"
+            : a && (a.service || a.action || a.target)
             ? "device_service"
             : undefined;
 
@@ -638,6 +716,18 @@ export function validateAutomation(a, ctx = {}) {
 
         if (kind === "notify") {
             if (!act.device_id || !String(act.message ?? "").trim()) {
+                errors.push("An action is incomplete");
+            }
+            return;
+        }
+
+        if (kind === "tts") {
+            const d = act.data || {};
+            if (
+                !act.target?.device_id ||
+                !d.media_player_entity_id ||
+                !String(d.message ?? "").trim()
+            ) {
                 errors.push("An action is incomplete");
             }
             return;

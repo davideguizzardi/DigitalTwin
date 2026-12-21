@@ -47,6 +47,9 @@ import {
     ACTION_KINDS,
     kindOfAction,
     phoneChoices,
+    speakerChoices,
+    TTS_LANGUAGES,
+    languageName,
     normalizeAction,
     entityOfAction,
     servicesForEntity,
@@ -1216,6 +1219,98 @@ export function NotifyRow({ action, ctx, onChange, onRemove }) {
 }
 
 
+// A spoken message: tts.speak on the text-to-speech device. The caregiver only
+// sees the speaker (a media player), the message and the language; the tts
+// device, `cache` and the entity ids stay hidden.
+export function TtsRow({ action, ctx, onChange, onRemove }) {
+    const { t } = useTranslation();
+
+    const data = action.data || {};
+    const patchData = p => onChange({ ...action, data: { ...data, ...p } });
+
+    const players = speakerChoices(ctx.devices, ctx.entities);
+    const languages = TTS_LANGUAGES.includes(data.language)
+        ? TTS_LANGUAGES
+        : [data.language, ...TTS_LANGUAGES].filter(Boolean);
+
+    return (
+        <div className="relative flex flex-col gap-2 bg-gray-200 p-2 pr-12 rounded-md">
+            <StyledButton
+                className="absolute bottom-0 right-0"
+                type="button"
+                variant="seemless"
+                onClick={onRemove}
+            >
+                {getIcon("delete")}
+            </StyledButton>
+
+            <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
+                {getIcon("tts")}
+                <span>{t("Say aloud on")}</span>
+
+                <OptionSelect
+                    value={data.media_player_entity_id}
+                    placeholder="Select a speaker…"
+                    options={players.map(e => ({
+                        value: e.entity_id,
+                        label: e.label,
+                        raw: true
+                    }))}
+                    onChange={id => patchData({ media_player_entity_id: id })}
+                />
+            </div>
+
+            <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
+                <span>{t("saying")}</span>
+
+                <TextInput
+                    sizing="sm"
+                    className="grow"
+                    placeholder={t("Message")}
+                    value={data.message ?? ""}
+                    onChange={event => patchData({ message: event.target.value })}
+                />
+            </div>
+
+            <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
+                <span>{t("in")}</span>
+
+                <OptionSelect
+                    value={data.language}
+                    placeholder="Select a language…"
+                    options={languages.map(code => ({
+                        value: code,
+                        label: languageName(code),
+                        raw: true
+                    }))}
+                    onChange={code => patchData({ language: code })}
+                />
+            </div>
+
+            {!data.media_player_entity_id && (
+                <p className="text-xs text-red-600">{t("Choose a speaker")}</p>
+            )}
+
+            {data.media_player_entity_id && !String(data.message ?? "").trim() && (
+                <p className="text-xs text-red-600">
+                    {t("Write the message to say")}
+                </p>
+            )}
+
+            {!action.target?.device_id && (
+                <p className="text-xs text-red-600">
+                    {t("No speech service is available")}
+                </p>
+            )}
+        </div>
+    );
+}
+
+// The editor row for each kind of action.
+export const actionRowFor = kind =>
+    kind === "notify" ? NotifyRow : kind === "tts" ? TtsRow : ActionRow;
+
+
 // ---------------------------------------------------------------------------
 // Drag to reorder. The order of the actions matters, so every row gets a grip
 // handle (shown only when there is more than one). Dragging works with mouse,
@@ -1303,6 +1398,11 @@ export function ActionsEditor({ value, onChange, ctx }) {
     const add = kind =>
         kind && onChange([...list, ACTION_KINDS[kind].create(ctx)]);
 
+    // Shortcuts that cannot work yet (no speech device) are not offered.
+    const availableKinds = Object.fromEntries(
+        Object.entries(ACTION_KINDS).filter(([, k]) => !k.available || k.available(ctx))
+    );
+
     // Reordering: the row keys move together with their actions, so each row
     // keeps its local state (opened parameter blocks).
     const ids = rowKeys.current.slice(0, list.length);
@@ -1338,7 +1438,7 @@ export function ActionsEditor({ value, onChange, ctx }) {
                 <SortableContext items={ids} strategy={verticalListSortingStrategy}>
                     {list.map((action, i) => {
                         const kind = kindOfAction(action);
-                        const Row = kind === "notify" ? NotifyRow : ActionRow;
+                        const Row = actionRowFor(kind);
 
                         return (
                             <SortableItem
@@ -1386,7 +1486,7 @@ export function ActionsEditor({ value, onChange, ctx }) {
                     </p>
                 </div>
 
-                <KindCards kinds={ACTION_KINDS} onSelect={add} />
+                <KindCards kinds={availableKinds} onSelect={add} />
 
                 <p className="text-xs text-gray-500 mt-2">
                     {t("At least one action is required to save the automation.")}

@@ -44,9 +44,11 @@ import {
     getDeviceTypes,
     entityLabel,
     domainOf,
-    humanize
+    humanize,
+    languageName,
+    speakerName
 } from "./automationSchemas";
-import { Sentence, ActionRow, NotifyRow } from "./AutomationEditors";
+import { Sentence, ActionRow, actionRowFor } from "./AutomationEditors";
 
 
 // ---------------------------------------------------------------------------
@@ -261,6 +263,27 @@ function ActionView({ action, ctx }) {
                     <>
                         <span>{t("with title")}</span>
                         <span className="font-medium">“{action.title}”</span>
+                    </>
+                )}
+            </>
+        );
+    }
+
+    if (kind === "tts") {
+        const d = action.data || {};
+        return (
+            <>
+                {getIcon("tts")}
+                <span>{t("Say aloud on")}</span>
+                <span className="font-medium">
+                    {d.media_player_entity_id ? speakerName(d.media_player_entity_id, ctx.devices, ctx.entities) : "…"}
+                </span>
+                <span>{t("saying")}</span>
+                <span className="font-medium">“{d.message}”</span>
+                {d.language && (
+                    <>
+                        <span>{t("in")}</span>
+                        <span className="font-medium">{languageName(d.language)}</span>
                     </>
                 )}
             </>
@@ -483,7 +506,7 @@ export default function AutomationView({ automation, ctx: given, onChange, showH
                 )}
                 {actions.map((a, i) => {
                     const kind = kindOfAction(a);
-                    const Editor = kind === "notify" ? NotifyRow : ActionRow;
+                    const Editor = actionRowFor(kind);
 
                     return row(`action-${i}`, {
                         icon: actions.length > 1 && (

@@ -15,9 +15,10 @@ export const StyledDiv = ({ variant = "primary",className="", children }) => {
 export const StyledButton = ({ variant = "primary",className="", children , disabled=false, ...props}) => {
   const theme = {
     primary: "bg-lime-400 hover:bg-lime-500 text-gray-800 shadow-md",
-    secondary: "bg-neutral-50 rounded-lg shadow-md hover:bg-lime-400",
+    secondary: "bg-neutral-50 rounded-lg shadow-md hover:bg-lime-400 border",
     delete: "bg-red-400 rounded-lg shadow-md hover:bg-red-500 text-gray-800",
-    seemless: "bg-transparent hover:scale-110 text-gray-800",
+    seemless: "hover:scale-110 text-gray-800",
+    none: ""
   };
 
   const classSyle=`${theme[variant]} ${className}`

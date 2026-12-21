@@ -207,20 +207,19 @@ export default function ContextDrawer({ panel, setPanel, ctx, users = [], previe
             >
                 <div className="overflow-hidden">
                     <section className="max-h-[45vh] overflow-auto rounded-md bg-gray-200 p-3">
+                        {body}
                         {panel?.id && (
-                            <div className="mb-2 flex flex-row items-center gap-2">
+                            <div className="my-2">
                                 <StyledButton
                                     type="button"
                                     variant="seemless"
                                     aria-label={t("Back to the list")}
                                     onClick={() => setPanel({ type: tab, id: null })}
                                 >
-                                    {getIcon("back")}
+                                    {getIcon("arrow_left")}
                                 </StyledButton>
-                                <span className="font-medium">{shown?.title}</span>
                             </div>
                         )}
-                        {body}
                     </section>
                 </div>
             </div>

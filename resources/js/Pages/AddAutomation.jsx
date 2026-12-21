@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 
-import { Avatar, Label, TextInput, Textarea } from "flowbite-react";
+import { Avatar, Label, Modal, TextInput, Textarea } from "flowbite-react";
 import AutomationView from "@/Components/Automation/AutomationView";
 import { diffToPills } from "@/Components/Automation/diffPills";
 import {
@@ -37,6 +37,7 @@ import { backend, getIcon } from "@/Components/Commons/Constants";
 import ChatMarkdown from "@/Components/Automation/Chat";
 import ContextDrawer from "@/Components/Automation/ContextDrawer";
 import { streamChat, setChatContext, getChatContext } from "@/Components/Automation/llmStream";
+import { MessageComposer } from "@/Components/Automation/MessageComposer";
 
 const createEmptyAutomation = () => ({
     id: Math.floor(1000000000000 + Math.random() * 9000000000000),
@@ -61,8 +62,21 @@ function DiffPills({ entry, ctx }) {
     const { t } = useTranslation();
     if (!entry) return null;
 
-    const pills = diffToPills(entry.diff, entry.snapshot, ctx, t);
-    if (pills.length === 0) return null;
+    const pills =
+        entry.saved && entry.diff
+            ? diffToPills(entry.diff, entry.snapshot, ctx, t)
+            : [];
+
+    // The caregiver can always tell whether a reply changed something.
+    if (pills.length === 0) {
+        return (
+            <div className="mt-2 flex flex-row flex-wrap gap-1">
+                <span className="rounded-full px-2 py-0.5 text-xs bg-gray-200 text-gray-700">
+                    {t("No changes made")}
+                </span>
+            </div>
+        );
+    }
 
     return (
         <div className="mt-2 flex flex-row flex-wrap gap-1">
@@ -75,6 +89,45 @@ function DiffPills({ entry, ctx }) {
                 </span>
             ))}
         </div>
+    );
+}
+
+// A confirmation (or, without onConfirm, a plain message) in a modal.
+// dialog = null | { message, onConfirm? }
+function ConfirmModal({ dialog, onClose }) {
+    const { t } = useTranslation();
+
+    return (
+        <Modal show={!!dialog} size="md" onClose={onClose} popup>
+            <Modal.Header />
+            <Modal.Body>
+                <p className="text-center text-lg text-gray-700">{dialog?.message}</p>
+                <div className="mt-6 flex flex-row justify-between gap-3">
+                    {dialog?.onConfirm ? (
+                        <>
+                            <StyledButton
+                                variant="secondary"
+                                type="button"
+                                onClick={() => {
+                                    const confirmed = dialog.onConfirm;
+                                    onClose();
+                                    confirmed();
+                                }}
+                            >
+                                {t("Confirm")}
+                            </StyledButton>
+                            <StyledButton variant="primary" type="button" onClick={onClose}>
+                                {t("Cancel")}
+                            </StyledButton>
+                        </>
+                    ) : (
+                        <StyledButton variant="primary" type="button" onClick={onClose}>
+                            {t("OK")}
+                        </StyledButton>
+                    )}
+                </div>
+            </Modal.Body>
+        </Modal>
     );
 }
 
@@ -91,6 +144,9 @@ export default function AddAutomation() {
     );
 
     const [editMode, setEditMode] = useState(false)
+
+    // The confirmation modal (see ConfirmModal).
+    const [dialog, setDialog] = useState(null);
 
     // The context drawer over the chat (see ContextDrawer): null = closed,
     // { type, id: null } = a list, { type, id } = one item. A link in the
@@ -285,12 +341,35 @@ export default function AddAutomation() {
     }
 
 
+    // Start over with an empty automation (kept as the current one on the backend).
+    function resetAutomation() {
+        setDialog({
+            message: t("Clear the current automation and start a new one?"),
+            onConfirm: () => updateAutomation(createEmptyAutomation())
+        });
+    }
+
+
     // -----------------------------------------------------------------------
     // Chat
     // -----------------------------------------------------------------------
 
-    // { [message index]: { diff, snapshot } } for the assistant's replies
-    const [diffs, setDiffs] = useState({});
+    // { [message index]: { saved, diff, snapshot } } for the assistant's replies.
+    // It comes from the history (the backend stores the outcome of every reply),
+    // so it survives a reload. Replies without an outcome (older ones) show nothing.
+    const diffs = useMemo(() => {
+        const out = {};
+        messages.forEach((m, i) => {
+            if (m.role === "assistant" && m.outcome) {
+                out[i] = {
+                    saved: m.outcome.saved,
+                    diff: m.outcome.diff,
+                    snapshot: m.outcome.snapshot ? normalize(m.outcome.snapshot) : undefined
+                };
+            }
+        });
+        return out;
+    }, [messages]);
 
     // What the assistant is doing right now ("Checking the automation…").
     const [status, setStatus] = useState(null);
@@ -314,6 +393,9 @@ export default function AddAutomation() {
                         break;
                     case "validation_failed":
                         setStatus(t("Fixing {{count}} problem(s)…", { count: event.count }));
+                        break;
+                    case "claim_without_save":
+                        setStatus(t("Making sure the change was saved…"));
                         break;
                     case "saved":
                         // visible right away, before the answer is written
@@ -345,17 +427,6 @@ export default function AddAutomation() {
                 if (final.saved) {
                     setAutomation(normalize(final.automation));
                 }
-                // The reply is the last message of the history. The snapshot is the
-                // automation after the answer: the pills read names from it.
-                if (final.diff && list.length > 0) {
-                    setDiffs(prev => ({
-                        ...prev,
-                        [list.length - 1]: {
-                            diff: final.diff,
-                            snapshot: normalize(final.automation)
-                        }
-                    }));
-                }
                 setMessages(list);
             } else {
                 // No answer arrived (error, dropped connection): resync with the server.
@@ -367,6 +438,7 @@ export default function AddAutomation() {
                     failure
                         ? [...list, {
                             role: "assistant",
+                            outcome: { saved: false },
                             content: failure.code === "busy"
                                 ? t("I'm still working on your previous message.")
                                 : t("Something went wrong. Please try again.")
@@ -380,41 +452,71 @@ export default function AddAutomation() {
         }
     };
 
+    // Clear the conversation with the assistant (the automation is kept).
+    const resetChat = () => {
+        if (isAnswering) return;
 
+        setDialog({
+            message: t("Clear the conversation with the assistant?"),
+            onConfirm: async () => {
+                try {
+                    await llmService.deleteMessages();
+                    setMessages([]);
+                } catch (error) {
+                    console.error("Could not clear the conversation:", error);
+                    setDialog({ message: t("Could not clear the conversation.") });
+                }
+            }
+        });
+    };
+
+    const textareaRef = useRef(null);
 
     return (
         <div className="grid grid-cols-2 gap-3 p-5 h-[95vh]">
+            <ConfirmModal dialog={dialog} onClose={() => setDialog(null)} />
             {automation && Object.keys(automation).length > 0 &&
 
 
                 <StyledDiv variant="primary" className="flex flex-col gap-2 max-h-[95vh]">
                     <div className="flex flex-row gap-2 justify-between">
-                        <StyledButton
-                            variant="secondary"
-                            className={``}
-                            onClick={() => setEditMode(!editMode)}
-                        >
-                            {editMode ?
-                                <>
+                        <div className="flex flex-row gap-2">
+                            <StyledButton
+                                variant="secondary"
+                                className={``}
+                                onClick={() => setEditMode(!editMode)}
+                            >
+                                {editMode ?
+                                    <>
 
-                                    {getIcon("check")}
-                                </>
-                                :
-                                <>
-                                    {getIcon("edit")}
+                                        {getIcon("check")}
+                                    </>
+                                    :
+                                    <>
+                                        {getIcon("edit")}
 
-                                </>
-                            }
-                        </StyledButton>
+                                    </>
+                                }
+                            </StyledButton>
+                            <StyledButton
+                                variant="delete"
+                                type="button"
+                                title={t("Clear automation")}
+                                aria-label={t("Clear automation")}
+                                onClick={resetAutomation}
+                            >
+                                {getIcon("delete")}
+                            </StyledButton>
+                        </div>
                         <StyledButton
                             variant="primary"
-                            onClick={()=>buildAutomation()}
-                            >
-                                <div className="flex flex-row gap-4 items-center">
+                            onClick={() => buildAutomation()}
+                        >
+                            <div className="flex flex-row gap-4 items-center">
                                 {getIcon("save")}
                                 {t("Save Automation")}
-                                </div>
-                            </StyledButton>
+                            </div>
+                        </StyledButton>
                     </div>
                     <div className="flex-1 flex overflow-y-scroll">
                         <form
@@ -514,8 +616,8 @@ export default function AddAutomation() {
                                 <AutomationView
                                     automation={automation}
                                     ctx={ctx}
-                                    // later, to edit one sentence at a time instead of
-                                    // switching to the editor: onChange={patchAutomation}
+                                // later, to edit one sentence at a time instead of
+                                // switching to the editor: onChange={patchAutomation}
                                 />
                             )}
 
@@ -560,28 +662,34 @@ export default function AddAutomation() {
                         )}
                     </div>
 
+                    <MessageComposer
+                        value={newMessage}
+                        onChange={setNewMessage}
+                        onSend={sendMessage}
+                        disabled={isAnswering}
+                        rightActions={
+                            <>
 
-                    <div className=" relative items-center">
-                        <TextInput
-                            onChange={e => setNewMessage(e.target.value)}
-                            value={newMessage}
-                            disabled={isAnswering}
-                            className="sticky bottom-0"
-                            onKeyDown={e => {
-                                if (e.key === "Enter" && newMessage.trim() !== "") {
-                                    sendMessage();
-                                }
-                            }}
-                        />
-                        <StyledButton
-                            variant="seemless"
-                            className="absolute inset-y-0 right-0"
-                            onClick={() => newMessage.trim() !== "" && sendMessage()}
-                        >
-                            {getIcon("send")}
-                        </StyledButton>
-
-                    </div>
+                                <StyledButton
+                                    variant="seemless"
+                                    type="button"
+                                    title={t("Clear conversation")}
+                                    aria-label={t("Clear conversation")}
+                                    disabled={isAnswering}
+                                    onClick={resetChat}
+                                >
+                                    {getIcon("refresh")}
+                                </StyledButton>
+                                <StyledButton
+                                    variant="seemless"
+                                    className={`bg-lime-300 ${newMessage.trim().length>0? "" : "hidden"}`}
+                                    onClick={() => newMessage.trim() && sendMessage()}
+                                >
+                                    {getIcon("send")}
+                                </StyledButton>
+                            </>
+                        }
+                    />
                     <UserSelect users={users} value={selectedUserId} onChange={selectUser} />
                 </div>
 
