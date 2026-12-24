@@ -92,3 +92,20 @@ export async function getChatContext() {
     if (!response.ok) throw new Error(`Could not read the chat context (${response.status})`);
     return response.json();      // { user_id }
 }
+
+// ---- proactive suggestion ----
+// Asks the backend for one suggested improvement of the automation. Resolves to
+// { reason, automation, diff } or null. `signal` (AbortController) cancels it.
+export async function requestSuggestion(automation, { language, dismissed, signal } = {}) {
+    const response = await fetch(`${backend}/llm/suggest`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+            // TODO: same auth as streamChat
+        },
+        body: JSON.stringify({ automation, language: language ?? null, dismissed: dismissed ?? [] }),
+        signal
+    });
+    if (!response.ok) throw new Error(`Could not get a suggestion (${response.status})`);
+    return (await response.json()).suggestion ?? null;
+}

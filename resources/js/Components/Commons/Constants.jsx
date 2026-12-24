@@ -1,9 +1,9 @@
 // Font Awesome 5 icons (react-icons/fa)
 import {
-    FaLeaf, FaDoorOpen, FaFan, FaCalendar, FaRobot,FaKey,
+    FaLeaf, FaDoorOpen, FaFan, FaCalendar, FaRobot, FaKey,
     FaWindowMaximize, FaBell, FaCamera, FaIceCream, FaShieldAlt, FaTint, FaLock,
     FaUnlock, FaWindowClose, FaEye, FaEyeSlash, FaCheck,
-    FaInfoCircle, FaSave, FaRunning,FaMobile
+    FaInfoCircle, FaSave, FaRunning, FaMobile
 } from "react-icons/fa";
 
 
@@ -212,8 +212,8 @@ export const iconMap = {
     change: (className) => <BsArrowCounterclockwise gMessage className={className} />,
     graph: (className) => <GoGraph gMessage className={className} />,
     key: (className) => <FaKey className={className} />,
-    mobile_app: (className) => <FaMobile className={className}/>,
-    send: (className)=><RiSendPlane2Line className={className}/>
+    mobile_app: (className) => <FaMobile className={className} />,
+    send: (className) => <RiSendPlane2Line className={className} />
 }
 
 export const DevicesTypes = {
@@ -382,4 +382,56 @@ export const THEME = {
     text_accent: "text-lime-400",
     text_danger: "text-red-400",
     text_warning: "text-yellow-400"
+}
+
+export function ThinkingAnimation({ thinking = false }) {
+    return (
+        <>
+            <style>
+                {`
+                    @keyframes circleWave {
+                        0%, 100% {
+                            background-color: #d1d5db;
+                             border: 1px solid transparent;
+                        }
+                        20% {
+                            background-color: #bef264;
+                            border: 1px solid #4d7c0f;
+                        }
+                    }
+
+                    .thinking-circle {
+                        animation: circleWave 2s ease-in-out infinite;
+                    }
+                `}
+            </style>
+
+            {!thinking ?
+                <div className="rounded-full size-4 border border-lime-700 bg-lime-300">
+                    {/*                     <div className="rounded-full bg-white border absolute top-2 right-0 size-4 border-black flex items-start justify-end">
+                        <div className="rounded-full size-2 bg-black"/>
+                    </div>
+
+                    <div className="rounded-full bg-white border absolute top-2 left-1 size-4 border-black flex items-start justify-end">
+                        <div className="rounded-full size-2 bg-black"/>
+                    </div>
+ */}
+                </div>
+                :
+
+                <div className="flex flex-row gap-2 items-center">
+                    {[1, 2, 3, 4, 5].map((el) => (
+                        <div
+                            key={el}
+                            className="thinking-circle aspect-square rounded-full bg-gray-300 size-4"
+                            style={{
+                                animationDelay: `${(el - 1) * 0.4}s`
+                            }}
+                        />
+                    ))}
+                    Looking for suggestions...
+                </div>
+            }
+        </>
+    );
 }

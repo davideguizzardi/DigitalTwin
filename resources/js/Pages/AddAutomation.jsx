@@ -33,11 +33,13 @@ import {
 } from "@/Api";
 import UserSelect from "@/Components/Commons/UserSelect";
 
-import { backend, getIcon } from "@/Components/Commons/Constants";
+import { backend, getIcon, ThinkingAnimation } from "@/Components/Commons/Constants";
 import ChatMarkdown from "@/Components/Automation/Chat";
 import ContextDrawer from "@/Components/Automation/ContextDrawer";
 import { streamChat, setChatContext, getChatContext } from "@/Components/Automation/llmStream";
 import { MessageComposer } from "@/Components/Automation/MessageComposer";
+import { useSuggestion } from "@/Components/Automation/useSuggestions";
+import SuggestionCard from "@/Components/Automation/SuggestionCard";
 
 const createEmptyAutomation = () => ({
     id: Math.floor(1000000000000 + Math.random() * 9000000000000),
@@ -102,11 +104,11 @@ function ConfirmModal({ dialog, onClose }) {
             <Modal.Header />
             <Modal.Body>
                 <p className="text-center text-lg text-gray-700">{dialog?.message}</p>
-                <div className="mt-6 flex flex-row justify-between gap-3">
+                <div className="mt-6 flex flex-row justify-center gap-3">
                     {dialog?.onConfirm ? (
                         <>
                             <StyledButton
-                                variant="secondary"
+                                variant="primary"
                                 type="button"
                                 onClick={() => {
                                     const confirmed = dialog.onConfirm;
@@ -116,7 +118,7 @@ function ConfirmModal({ dialog, onClose }) {
                             >
                                 {t("Confirm")}
                             </StyledButton>
-                            <StyledButton variant="primary" type="button" onClick={onClose}>
+                            <StyledButton variant="secondary" type="button" onClick={onClose}>
                                 {t("Cancel")}
                             </StyledButton>
                         </>
@@ -132,7 +134,7 @@ function ConfirmModal({ dialog, onClose }) {
 }
 
 export default function AddAutomation() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
 
     const [users, setUsers] = useState([])
 
@@ -147,6 +149,10 @@ export default function AddAutomation() {
 
     // The confirmation modal (see ConfirmModal).
     const [dialog, setDialog] = useState(null);
+
+    // Counts the caregiver's manual edits (not the assistant's changes in the chat);
+    // useSuggestion uses it to decide when to ask for a suggestion.
+    const [edits, setEdits] = useState(0);
 
     // The context drawer over the chat (see ContextDrawer): null = closed,
     // { type, id: null } = a list, { type, id } = one item. A link in the
@@ -313,6 +319,7 @@ export default function AddAutomation() {
     // metadata (names, etc.), so those are dropped; the preview rebuilds
     // them locally.
     function updateAutomation(next) {
+        setEdits(n => n + 1);          // a manual edit: it can lead to a suggestion
         const cleaned = stripExpanded(normalize(next));
         automationService.setCurrent(cleaned);
         setAutomation(cleaned);
@@ -452,6 +459,20 @@ export default function AddAutomation() {
         }
     };
 
+    // One suggested improvement at a time, shown at the bottom of the left section.
+    const { suggestion, lookingForSuggestion, accept, dismiss, enabled, setEnabled } = useSuggestion({
+        automation,
+        ctx,
+        edits,
+        busy: isAnswering,
+        language: i18n.language
+    });
+
+    const acceptSuggestion = () => {
+        const suggested = accept();
+        if (suggested) updateAutomation(normalize(suggested));
+    };
+
     // Clear the conversation with the assistant (the automation is kept).
     const resetChat = () => {
         if (isAnswering) return;
@@ -499,7 +520,7 @@ export default function AddAutomation() {
                                 }
                             </StyledButton>
                             <StyledButton
-                                variant="delete"
+                                variant="secondary"
                                 type="button"
                                 title={t("Clear automation")}
                                 aria-label={t("Clear automation")}
@@ -518,7 +539,7 @@ export default function AddAutomation() {
                             </div>
                         </StyledButton>
                     </div>
-                    <div className="flex-1 flex overflow-y-scroll">
+                    <div className="flex-1 flex overflow-y-auto">
                         <form
                             className="flex flex-col gap-3 w-full"
                         >
@@ -623,6 +644,42 @@ export default function AddAutomation() {
 
                         </form>
                     </div>
+
+
+
+                    <SuggestionCard
+                        suggestion={suggestion}
+                        pills={
+                            suggestion && (
+                                <DiffPills
+                                    entry={{
+                                        saved: true,
+                                        diff: suggestion.diff,
+                                        snapshot: normalize(suggestion.automation)
+                                    }}
+                                    ctx={ctx}
+                                />
+                            )
+                        }
+                        onAccept={acceptSuggestion}
+                        onDismiss={dismiss}
+                    />
+
+                    <div className="w-full flex flex-row justify-between">
+
+
+                        <ThinkingAnimation thinking={lookingForSuggestion} />
+
+
+                        <label className="flex flex-row items-center gap-2 self-end text-xs text-gray-600">
+                            <input
+                                type="checkbox"
+                                checked={enabled}
+                                onChange={event => setEnabled(event.target.checked)}
+                            />
+                            {t("Suggest improvements")}
+                        </label>
+                    </div>
                 </StyledDiv>
 
             }
@@ -654,7 +711,6 @@ export default function AddAutomation() {
                                 <DiffPills entry={diffs[index]} ctx={ctx} />
                             </div>
                         ))}
-
                         {isAnswering && (
                             <div className="bg-gray-100 p-2 rounded-md">
                                 {status || t("answering")}
@@ -682,7 +738,7 @@ export default function AddAutomation() {
                                 </StyledButton>
                                 <StyledButton
                                     variant="seemless"
-                                    className={`bg-lime-300 ${newMessage.trim().length>0? "" : "hidden"}`}
+                                    className={`bg-lime-300 ${newMessage.trim().length > 0 ? "" : "hidden"}`}
                                     onClick={() => newMessage.trim() && sendMessage()}
                                 >
                                     {getIcon("send")}
@@ -691,6 +747,7 @@ export default function AddAutomation() {
                         }
                     />
                     <UserSelect users={users} value={selectedUserId} onChange={selectUser} />
+
                 </div>
 
             </StyledDiv>
