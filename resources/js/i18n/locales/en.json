@@ -481,7 +481,7 @@
         "clear_conversation": "Clear conversation",
         "clear_the_conversation_with_the_assistant": "Clear the conversation with the assistant?",
         "clear_the_current_automation_and_start_a_new_one": "Clear the current automation and start a new one?",
-        "conditions_are_optional": "Conditions are optional.",
+        "conditions_are_optional": "conditions are optional",
         "could_not_clear_the_conversation": "Could not clear the conversation.",
         "current_automation": "Current automation",
         "daily_routine": "Daily routine",
@@ -584,6 +584,9 @@
         "or_add_the_trigger_conditions_and_actions": "Or add the trigger, conditions and actions yourself.",
         "add_elements_yourself": "Add elements yourself",
         "who_is_this_automation_for": "Who is this automation for?",
-        "optional_the_assistant_will_take_their_routine": "Optional. The assistant will take their routine and needs into account."
+        "optional_the_assistant_will_take_their_routine": "Optional. The assistant will take their routine and needs into account.",
+        "the_trigger_is_what_starts_the_automation_for": "The trigger is what starts the automation, for example a certain time or a door opening.",
+        "conditions_are_extra_checks_the_automation_runs": "Conditions are extra checks. The automation runs only if they are all true, for example only on weekdays.",
+        "actions_are_what_the_home_does_when_the": "Actions are what the home does when the automation runs, for example turn on a light or say a message."
     }
 }

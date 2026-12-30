@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 
 import { Avatar, Label, Modal, TextInput, Textarea } from "flowbite-react";
-import AutomationView from "@/Components/Automation/AutomationView";
 import AutomationStart from "@/Components/Automation/AutomationStart";
 import { diffToPills } from "@/Components/Automation/diffPills";
 import {
@@ -145,8 +144,6 @@ export default function AddAutomation() {
     const [automation, setAutomation] = useState(() =>
         normalize(createEmptyAutomation())
     );
-
-    const [editMode, setEditMode] = useState(false)
 
     // The start page (AutomationStart) shows first, unless there is already
     // something to continue. `loaded` = history and current automation fetched.
@@ -529,8 +526,7 @@ export default function AddAutomation() {
         return (
             <AutomationStart
                 onChoose={mode => {
-                    if (mode === "manual") setEditMode(true); // open the editor
-                    setStarted(true);                         // "chat": the normal page
+                    setStarted(true);
                 }}
             />
         );
@@ -548,125 +544,87 @@ export default function AddAutomation() {
                             className="flex flex-col gap-3 w-full"
                         >
 
+                            {/* A new automation: where to begin */}
+                            {/*isEmpty && (
+                                <div className="flex flex-col gap-1 rounded-md border border-dashed border-gray-300 bg-gray-50 p-4 text-center">
+                                    <p className="font-semibold">
+                                        {t("automation_creation.this_automation_is_still_empty")}
+                                    </p>
+                                    <p className="text-sm text-gray-600">
+                                        {t("automation_creation.tell_the_assistant_on_the_right_what_you_need")}
+                                    </p>
+                                    <p className="text-sm text-gray-600">
+                                        {t("automation_creation.or_add_the_trigger_conditions_and_actions")}
+                                    </p>
+                                </div>
+                            )*/}
+
 
                             {/* Automation name */}
                             <div className="block">
-                                {editMode ?
+                                <Label className={"text-lg"} htmlFor="name" value={t("nameLabel")} />
 
-                                    <>
-                                        <Label className={"text-sm"} htmlFor="name" value={t("nameLabel")} />
-
-                                        <TextInput
-                                            id="name"
-                                            type="text"
-                                            placeholder={t("namePlaceholder")}
-                                            value={automation.alias || ""}
-                                            onChange={event =>
-                                                patchAutomation({ alias: event.target.value })
-                                            }
-                                            required
-                                        />
-                                    </>
-                                    :
-                                    <h1 className="text-xl font-semibold">
-                                        {automation.alias}
-                                    </h1>
-                                }
+                                <TextInput
+                                    id="name"
+                                    type="text"
+                                    placeholder={t("namePlaceholder")}
+                                    value={automation.alias || ""}
+                                    onChange={event =>
+                                        patchAutomation({ alias: event.target.value })
+                                    }
+                                    required
+                                />
                             </div>
 
 
                             {/* Automation description */}
                             <div className="block">
+                                <Label
+                                    className="text-lg"
+                                    htmlFor="description"
+                                    value={t("descriptionLabel")}
+                                />
 
-                                {editMode ?
-                                    <>
-
-                                        <Label
-                                            htmlFor="description"
-                                            value={t("descriptionLabel")}
-                                        />
-
-                                        <Textarea
-                                            id="description"
-                                            placeholder={t("descriptionPlaceholder")}
-                                            value={automation.description || ""}
-                                            onChange={event =>
-                                                patchAutomation({
-                                                    description: event.target.value
-                                                })
-                                            }
-                                            rows={3}
-                                        />
-                                    </>
-                                    :
-                                    <p className="mb-4">
-                                        {automation.description}
-                                    </p>
-                                }
+                                <Textarea
+                                    id="description"
+                                    placeholder={t("descriptionPlaceholder")}
+                                    value={automation.description || ""}
+                                    onChange={event =>
+                                        patchAutomation({
+                                            description: event.target.value
+                                        })
+                                    }
+                                    rows={3}
+                                />
                             </div>
 
+                            <div className="flex flex-col gap-8">
 
-
-
-
-                            {editMode ? (
-                                <div className="flex flex-col gap-5">
-
-                                    <TriggerEditor
-                                        value={getTrigger(automation)}
-                                        ctx={ctx}
-                                        onChange={trigger =>
-                                            patchAutomation({ trigger: trigger ? [trigger] : [] })
-                                        }
-                                    />
-
-                                    <ConditionsEditor
-                                        value={automation.condition}
-                                        ctx={ctx}
-                                        onChange={condition =>
-                                            patchAutomation({ condition })
-                                        }
-                                    />
-
-                                    <ActionsEditor
-                                        value={automation.action}
-                                        ctx={ctx}
-                                        onChange={action =>
-                                            patchAutomation({ action })
-                                        }
-                                    />
-
-                                </div>
-                            ) : isEmpty ? (
-                                <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-gray-300 bg-gray-50 p-8 text-center">
-                                    <p className="text-lg font-semibold">
-                                        {t("automation_creation.this_automation_is_still_empty")}
-                                    </p>
-                                    <p className="text-gray-600">
-                                        {t("automation_creation.tell_the_assistant_on_the_right_what_you_need")}
-                                    </p>
-                                    <p className="text-gray-600">
-                                        {t("automation_creation.or_add_the_trigger_conditions_and_actions")}
-                                    </p>
-                                    <StyledButton
-                                        variant="secondary"
-                                        type="button"
-                                        onClick={() => setEditMode(true)}
-                                    >
-                                        <div className="flex flex-row gap-2 items-center">
-                                            {getIcon("edit")}
-                                            {t("automation_creation.add_elements_yourself")}
-                                        </div>
-                                    </StyledButton>
-                                </div>
-                            ) : (
-                                <AutomationView
-                                    automation={automation}
+                                <TriggerEditor
+                                    value={getTrigger(automation)}
                                     ctx={ctx}
-                                // later, to edit one sentence at a time instead of
-                                // switching to the editor: onChange={patchAutomation}
+                                    onChange={trigger =>
+                                        patchAutomation({ trigger: trigger ? [trigger] : [] })
+                                    }
                                 />
-                            )}
+
+                                <ConditionsEditor
+                                    value={automation.condition}
+                                    ctx={ctx}
+                                    onChange={condition =>
+                                        patchAutomation({ condition })
+                                    }
+                                />
+
+                                <ActionsEditor
+                                    value={automation.action}
+                                    ctx={ctx}
+                                    onChange={action =>
+                                        patchAutomation({ action })
+                                    }
+                                />
+
+                            </div>
 
                         </form>
                     </div>
@@ -695,7 +653,7 @@ export default function AddAutomation() {
                         <ThinkingAnimation thinking={lookingForSuggestion} text={t("automation_creation.looking_for_suggestions")} />
 
 
-{/*                         <label className="flex flex-row items-center gap-2 self-end text-xs text-gray-600">
+                        {/*                         <label className="flex flex-row items-center gap-2 self-end text-xs text-gray-600">
                             <input
                                 type="checkbox"
                                 checked={enabled}
@@ -703,29 +661,9 @@ export default function AddAutomation() {
                             />
                             {t("automation_creation.suggest_improvements")}
                         </label> */}
-                    
 
-                    <div className="flex flex-row gap-2 justify-end">
-                            {(!isEmpty || editMode) &&
 
-                                <StyledButton
-                                    variant="secondary"
-                                    className={``}
-                                    onClick={() => setEditMode(!editMode)}
-                                >
-                                    {editMode ?
-                                        <>
-
-                                            {getIcon("check")}
-                                        </>
-                                        :
-                                        <>
-                                            {getIcon("edit")}
-
-                                        </>
-                                    }
-                                </StyledButton>
-                            }
+                        <div className="flex flex-row gap-2 justify-end">
                             {!isEmpty && (
                                 <StyledButton
                                     variant="secondary"
@@ -737,18 +675,18 @@ export default function AddAutomation() {
                                     {getIcon("delete")}
                                 </StyledButton>
                             )}
-                        {canSave && (
-                            <StyledButton
-                                variant="primary"
-                                onClick={() => buildAutomation()}
-                            >
-                                <div className="flex flex-row gap-4 items-center">
-                                    {getIcon("save")}
-                                    {/*t("automation_creation.save_automation")*/}
-                                </div>
-                            </StyledButton>
-                        )}
-                    </div>
+                            {canSave && (
+                                <StyledButton
+                                    variant="primary"
+                                    onClick={() => buildAutomation()}
+                                >
+                                    <div className="flex flex-row gap-4 items-center">
+                                        {getIcon("save")}
+                                        {/*t("automation_creation.save_automation")*/}
+                                    </div>
+                                </StyledButton>
+                            )}
+                        </div>
                     </div>
                 </StyledDiv>
 

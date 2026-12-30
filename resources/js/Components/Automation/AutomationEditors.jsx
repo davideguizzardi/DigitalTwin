@@ -539,6 +539,105 @@ function KindCards({ kinds, value, onSelect }) {
 
 
 // ---------------------------------------------------------------------------
+// "+ Add ..." controls: a dashed, lime panel that is clearly not an item of
+// the automation (items are solid gray). Opening it unfolds the kind cards with
+// a short animation; picking a kind adds the item and folds the panel again.
+// ---------------------------------------------------------------------------
+
+function AddItem({ label, hint, kinds, onPick }) {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <div className="rounded-md border border-gray-300 bg-gray-50">
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="flex w-full flex-row items-center gap-2 rounded-md p-2 text-left text-gray-900 hover:bg-gray-100"
+            >
+                <span
+                    className={`transition-transform duration-300 ${open ? "rotate-45" : ""}`}
+                >
+                    {getIcon("plus")}
+                </span>
+                <span className="text-base font-medium">{t(label)}</span>
+            </button>
+
+            {/* Unfolds: the row grows from 0 to its content height */}
+            <div
+                aria-hidden={!open}
+                className={`grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-out ${open
+                    ? "visible grid-rows-[1fr] opacity-100"
+                    : "invisible grid-rows-[0fr] opacity-0"
+                    }`}
+            >
+                <div className="overflow-hidden">
+                    <div className="p-2">
+                        <KindCards
+                            kinds={kinds}
+                            onSelect={key => {
+                                setOpen(false);
+                                onPick(key);
+                            }}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {hint&&
+
+            <p className="px-2 pb-2 text-xs text-gray-500">{t(hint)}</p>
+            }
+        </div>
+    );
+}
+
+// What a part is for, shown while it is still empty.
+function Intro({ text }) {
+    const { t } = useTranslation();
+    return <p className="text-sm text-gray-600">{t(text)}</p>;
+}
+
+function AddTrigger({ ctx, onAdd }) {
+    return (
+        <AddItem
+            label="automation_creation.add_a_trigger"
+            hint="automation_creation.a_trigger_is_required_to_save_the_automation"
+            kinds={TRIGGER_KINDS}
+            onPick={k => onAdd(TRIGGER_KINDS[k].defaults(ctx))}
+        />
+    );
+}
+
+function AddCondition({ ctx, onAdd }) {
+    return (
+        <AddItem
+            label="automation_creation.add_a_condition"
+            kinds={CONDITION_KINDS}
+            onPick={k => onAdd(CONDITION_KINDS[k].defaults(ctx))}
+        />
+    );
+}
+
+function AddAction({ ctx, onAdd }) {
+    // Shortcuts that cannot work yet (no speech device) are not offered.
+    const kinds = Object.fromEntries(
+        Object.entries(ACTION_KINDS).filter(([, k]) => !k.available || k.available(ctx))
+    );
+
+    return (
+        <AddItem
+            label="automation_creation.add_an_action"
+            hint="automation_creation.at_least_one_action_is_required_to_save_the"
+            kinds={kinds}
+            onPick={k => onAdd(ACTION_KINDS[k].create(ctx))}
+        />
+    );
+}
+
+
+// ---------------------------------------------------------------------------
 // Trigger (only one). Same interaction as the conditions: the picker shows
 // only while there is no trigger; the × in the header removes it again.
 // An automation without a trigger can be edited but not saved.
@@ -547,13 +646,11 @@ function KindCards({ kinds, value, onSelect }) {
 export function TriggerEditor({ value, onChange, ctx }) {
     const { t } = useTranslation();
 
-    const [open, setOpen] = useState(false)
-
     const kind = kindOf(value, "trigger");
     const def = TRIGGER_KINDS[kind];
 
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
             <h2 className="text-xl font-normal">{t("When")}</h2>
 
             {value ? (
@@ -585,33 +682,10 @@ export function TriggerEditor({ value, onChange, ctx }) {
                     )}
                 </div>
             ) : (
-                <div className="bg-gray-300 border border-gray-400 rounded-md">
-                    <div
-                        onClick={() => setOpen(!open)}
-                        className="flex flex-row gap-2 items-center text-center mb-2 hover:cursor-pointer hover:bg-gray-400 p-2 rounded-md">
-                        {getIcon("plus")}
-                        <p className="text-base text-gray-800">
-                            {t("automation_creation.add_a_trigger")}
-                        </p>
-                    </div>
-
-                    {open &&
-                        <div className="p-2 w-full">
-
-
-                            <KindCards
-                                kinds={TRIGGER_KINDS}
-                                onSelect={k =>
-                                    onChange(TRIGGER_KINDS[k].defaults(ctx))
-                                }
-                            />
-                        </div>
-                    }
-
-                    <p className="text-xs text-gray-500 mt-2 px-2">
-                        {t("automation_creation.a_trigger_is_required_to_save_the_automation")}
-                    </p>
-                </div>
+                <>
+                    <Intro text="automation_creation.the_trigger_is_what_starts_the_automation_for" />
+                    <AddTrigger ctx={ctx} onAdd={onChange} />
+                </>
             )}
         </div>
     );
@@ -625,8 +699,6 @@ export function TriggerEditor({ value, onChange, ctx }) {
 export function ConditionsEditor({ value, onChange, ctx }) {
     const { t } = useTranslation();
     const list = value || [];
-
-    const [open, setOpen] = useState(false)
 
     // Stable row keys: each Sentence keeps local state (opened optional
     // blocks), which must not jump to another row when one is removed.
@@ -647,18 +719,24 @@ export function ConditionsEditor({ value, onChange, ctx }) {
         onChange(list.filter((_, idx) => idx !== i));
     };
 
-    const add = kind =>
-        kind &&
-        onChange([...list, CONDITION_KINDS[kind].defaults(ctx)]);
-
     return (
-        <div className="flex flex-col gap-4">
-            <h2 className="text-xl font-normal">{t("And if")}</h2>
+        <div className="flex flex-col gap-2">
+            <div className="flex flex-row items-center gap-5">
+                <h2 className="text-xl font-normal">{t("And if")}</h2>
+                <p className="text-sm">({t("automation_creation.conditions_are_optional")})</p>
+            </div>
+
+            {list.length === 0 && (
+                <Intro text="automation_creation.conditions_are_extra_checks_the_automation_runs" />
+            )}
+
+            <div className="flex flex-col gap-4">
+
 
             {list.map((condition, i) => {
                 const kind = kindOf(condition, "condition");
                 const def = CONDITION_KINDS[kind];
-
+                
                 return (<>
                     {i !== 0 && (
                         <div className="text-center font-medium">
@@ -674,19 +752,19 @@ export function ConditionsEditor({ value, onChange, ctx }) {
                                 type="button"
                                 variant="seemless"
                                 onClick={() => remove(i)}
-                            >
+                                >
                                 {getIcon("delete")}
                             </StyledButton>
 
 
                             {def ? (
                                 <Sentence
-                                    def={def}
-                                    value={condition}
-                                    onChange={next => update(i, next)}
-                                    ctx={ctx}
-                                    scope="condition"
-                                    attached
+                                def={def}
+                                value={condition}
+                                onChange={next => update(i, next)}
+                                ctx={ctx}
+                                scope="condition"
+                                attached
                                 />
                             ) : (
                                 <p className="text-sm text-gray-600">
@@ -701,32 +779,10 @@ export function ConditionsEditor({ value, onChange, ctx }) {
                 );
             })}
 
-            {/* No selected kind: every click adds a new row */}
-            <div className={`bg-gray-200 rounded-md ${list.length > 0 ? "mt-4" : ""}`}>
-                <div 
-                onClick={()=>setOpen(!open)}
-                className="flex flex-row gap-2 items-center text-center mb-2 rounded-md hover:cursor-pointer hover:bg-gray-300 p-2"
-                >
-                    {getIcon("plus")}
-                    <p className="text-base text-gray-800">
-                        {t("automation_creation.add_a_condition")}
-                    </p>
-                </div>
-                {open &&
-                    <div className="p-2">
-
-
-                        <KindCards
-                            kinds={CONDITION_KINDS}
-                            onSelect={add}
-                        />
-
-                    </div>
-                }
-                <p className="text-xs text-gray-500 mt-2 px-2">
-                    {t("automation_creation.conditions_are_optional")}
-                </p>
             </div>
+
+
+            <AddCondition ctx={ctx} onAdd={c => onChange([...list, c])} />
         </div>
     );
 }
@@ -1397,8 +1453,6 @@ export function ActionsEditor({ value, onChange, ctx }) {
     const { t } = useTranslation();
     const list = value || [];
 
-    const [open,setOpen] = useState(false)
-
     // Stable row keys: rows keep local state (opened parameter blocks).
     const rowKeys = useRef([]);
     const counter = useRef(0);
@@ -1416,14 +1470,6 @@ export function ActionsEditor({ value, onChange, ctx }) {
         rowKeys.current.splice(i, 1);
         onChange(list.filter((_, idx) => idx !== i));
     };
-
-    const add = kind =>
-        kind && onChange([...list, ACTION_KINDS[kind].create(ctx)]);
-
-    // Shortcuts that cannot work yet (no speech device) are not offered.
-    const availableKinds = Object.fromEntries(
-        Object.entries(ACTION_KINDS).filter(([, k]) => !k.available || k.available(ctx))
-    );
 
     // Reordering: the row keys move together with their actions, so each row
     // keeps its local state (opened parameter blocks).
@@ -1448,77 +1494,61 @@ export function ActionsEditor({ value, onChange, ctx }) {
     }
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
             <h2 className="text-xl font-normal">{t("Do")}</h2>
 
-            <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                modifiers={[verticalOnly]}
-                onDragEnd={reorder}
-            >
-                <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-                    {list.map((action, i) => {
-                        const kind = kindOfAction(action);
-                        const Row = actionRowFor(kind);
 
-                        return (
-                            <SortableItem
-                                key={rowKeys.current[i]}
-                                id={rowKeys.current[i]}
-                                sortable={list.length > 1}
-                            >
-                                {kind ? (
-                                    <Row
-                                        action={action}
-                                        ctx={ctx}
-                                        onChange={next => update(i, next)}
-                                        onRemove={() => remove(i)}
-                                    />
-                                ) : (
-                                    <div className="relative bg-gray-200 p-2 pr-12 rounded-md text-sm text-gray-600">
-                                        <StyledButton
-                                            className="absolute bottom-0 right-0"
-                                            type="button"
-                                            variant="seemless"
-                                            onClick={() => remove(i)}
-                                        >
-                                            {getIcon("delete")}
-                                        </StyledButton>
+            {list.length === 0 && (
+                <Intro text="automation_creation.actions_are_what_the_home_does_when_the" />
+            )}
 
-                                        {t("automation_creation.this_action_can_t_be_edited_here_ask_the")}
-                                    </div>
-                                )}
-                            </SortableItem>
-                        );
-                    })}
-                </SortableContext>
-            </DndContext>
-
-            {/* Add an action: pick a shortcut */}
-            <div
-                className={`bg-gray-200 rounded-md`}
-            >
-                <div 
-                onClick={()=>setOpen(!open)}
-                className="flex flex-row gap-2 items-center text-center mb-2 hover:cursor-pointer hover:bg-gray-300 p-2 rounded-md"
+            <div className="flex flex-col gap-4">
+                <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    modifiers={[verticalOnly]}
+                    onDragEnd={reorder}
                 >
-                    {getIcon("plus")}
-                    <p className="text-base text-gray-800">
-                        {t("automation_creation.add_an_action")}
-                    </p>
-                </div>
-                {open &&
-                <div className="p-2">
+                    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+                        {list.map((action, i) => {
+                            const kind = kindOfAction(action);
+                            const Row = actionRowFor(kind);
 
-                <KindCards kinds={availableKinds} onSelect={add} />
-                    </div>
-                }
+                            return (
+                                <SortableItem
+                                    key={rowKeys.current[i]}
+                                    id={rowKeys.current[i]}
+                                    sortable={list.length > 1}
+                                >
+                                    {kind ? (
+                                        <Row
+                                            action={action}
+                                            ctx={ctx}
+                                            onChange={next => update(i, next)}
+                                            onRemove={() => remove(i)}
+                                        />
+                                    ) : (
+                                        <div className="relative bg-gray-200 p-2 pr-12 rounded-md text-sm text-gray-600">
+                                            <StyledButton
+                                                className="absolute bottom-0 right-0"
+                                                type="button"
+                                                variant="seemless"
+                                                onClick={() => remove(i)}
+                                            >
+                                                {getIcon("delete")}
+                                            </StyledButton>
 
-                <p className="text-xs text-gray-500 mt-2 px-2">
-                    {t("automation_creation.at_least_one_action_is_required_to_save_the")}
-                </p>
+                                            {t("automation_creation.this_action_can_t_be_edited_here_ask_the")}
+                                        </div>
+                                    )}
+                                </SortableItem>
+                            );
+                        })}
+                    </SortableContext>
+                </DndContext>
             </div>
+
+            <AddAction ctx={ctx} onAdd={a => onChange([...list, a])} />
         </div>
     );
 }

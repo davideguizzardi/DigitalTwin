@@ -484,7 +484,7 @@
     "clear_conversation": "Svuota conversazione",
     "clear_the_conversation_with_the_assistant": "Vuoi cancellare la conversazione con l'assistente?",
     "clear_the_current_automation_and_start_a_new_one": "Vuoi svuotare l'automazione attuale e iniziarne una nuova?",
-    "conditions_are_optional": "Le condizioni sono facoltative.",
+    "conditions_are_optional": "le condizioni sono facoltative",
     "could_not_clear_the_conversation": "Non è stato possibile cancellare la conversazione.",
     "current_automation": "Automazione attuale",
     "daily_routine": "Routine quotidiana",
@@ -587,6 +587,9 @@
     "or_add_the_trigger_conditions_and_actions": "Oppure aggiungi tu stesso attivatore, condizioni e azioni.",
     "add_elements_yourself": "Aggiungi gli elementi tu",
     "who_is_this_automation_for": "Per chi è questa automazione?",
-    "optional_the_assistant_will_take_their_routine": "Facoltativo. L'assistente terrà conto della loro routine e delle loro esigenze."
+    "optional_the_assistant_will_take_their_routine": "Facoltativo. L'assistente terrà conto della loro routine e delle loro esigenze.",
+    "the_trigger_is_what_starts_the_automation_for": "L'attivatore è ciò che avvia l'automazione, ad esempio un certo orario o l'apertura di una porta.",
+    "conditions_are_extra_checks_the_automation_runs": "Le condizioni sono controlli aggiuntivi. L'automazione parte solo se sono tutte vere, ad esempio solo nei giorni feriali.",
+    "actions_are_what_the_home_does_when_the": "Le azioni sono ciò che la casa fa quando l'automazione parte, ad esempio accendere una luce o dire un messaggio."
   }
 }
