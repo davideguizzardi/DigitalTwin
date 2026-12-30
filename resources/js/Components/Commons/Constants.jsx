@@ -3,7 +3,7 @@ import {
     FaLeaf, FaDoorOpen, FaFan, FaCalendar, FaRobot, FaKey,
     FaWindowMaximize, FaBell, FaCamera, FaIceCream, FaShieldAlt, FaTint, FaLock,
     FaUnlock, FaWindowClose, FaEye, FaEyeSlash, FaCheck,
-    FaInfoCircle, FaSave, FaRunning, FaMobile
+    FaInfoCircle, FaSave, FaRunning, FaMobile,FaUser
 } from "react-icons/fa";
 
 
@@ -40,7 +40,7 @@ import {
 } from "react-icons/tb";
 
 import {
-    RiMoneyEuroCircleFill
+    RiMoneyEuroCircleFill,RiChatVoiceLine
 } from "react-icons/ri";
 
 import {
@@ -133,6 +133,7 @@ export const iconMap = {
     button: (className) => <RxSwitch className={className} />,
     switch: (className) => <RxSwitch className={className} />,
     speaker: (className) => <CiSpeaker className={className} />,
+    tts: (className) => <RiChatVoiceLine className={className} />,
     info: (className) => <FaInfoCircle className={className} />,
     search: (className) => <CiSearch className={className} />,
     sunset: (className) => <FiSunset className={className} />,
@@ -167,6 +168,7 @@ export const iconMap = {
     eye: (className) => <FaEye className={className} />,
     eye_slash: (className) => <FaEyeSlash className={className} />,
     puzzle: (className) => <IoExtensionPuzzleSharp className={className} />,
+    automation: (className) => <IoExtensionPuzzleSharp className={className} />,
     gear: (className) => <FaGear className={className} />,
     home: (className) => <FaHouse className={className} />,
     check: (className) => <FaCheck className={className} />,
@@ -213,7 +215,8 @@ export const iconMap = {
     graph: (className) => <GoGraph gMessage className={className} />,
     key: (className) => <FaKey className={className} />,
     mobile_app: (className) => <FaMobile className={className} />,
-    send: (className) => <RiSendPlane2Line className={className} />
+    send: (className) => <RiSendPlane2Line className={className} />,
+    user: (className) => <FaUser className={className} />
 }
 
 export const DevicesTypes = {
@@ -384,7 +387,7 @@ export const THEME = {
     text_warning: "text-yellow-400"
 }
 
-export function ThinkingAnimation({ thinking = false }) {
+export function ThinkingAnimation({ thinking = false, text="" }) {
     return (
         <>
             <style>
@@ -408,14 +411,6 @@ export function ThinkingAnimation({ thinking = false }) {
 
             {!thinking ?
                 <div className="rounded-full size-4 border border-lime-700 bg-lime-300">
-                    {/*                     <div className="rounded-full bg-white border absolute top-2 right-0 size-4 border-black flex items-start justify-end">
-                        <div className="rounded-full size-2 bg-black"/>
-                    </div>
-
-                    <div className="rounded-full bg-white border absolute top-2 left-1 size-4 border-black flex items-start justify-end">
-                        <div className="rounded-full size-2 bg-black"/>
-                    </div>
- */}
                 </div>
                 :
 
@@ -429,7 +424,7 @@ export function ThinkingAnimation({ thinking = false }) {
                             }}
                         />
                     ))}
-                    Looking for suggestions...
+                    {text}
                 </div>
             }
         </>

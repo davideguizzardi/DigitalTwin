@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 
 import { Avatar, Label, Modal, TextInput, Textarea } from "flowbite-react";
 import AutomationView from "@/Components/Automation/AutomationView";
+import AutomationStart from "@/Components/Automation/AutomationStart";
 import { diffToPills } from "@/Components/Automation/diffPills";
 import {
     TriggerEditor,
@@ -42,7 +43,7 @@ import { useSuggestion } from "@/Components/Automation/useSuggestions";
 import SuggestionCard from "@/Components/Automation/SuggestionCard";
 
 const createEmptyAutomation = () => ({
-    id: Math.floor(1000000000000 + Math.random() * 9000000000000),
+    id: Math.floor(1000000000000 + Math.random() * 9000000000000).toString(),
     alias: "",
     description: "",
     trigger: [],
@@ -74,7 +75,7 @@ function DiffPills({ entry, ctx }) {
         return (
             <div className="mt-2 flex flex-row flex-wrap gap-1">
                 <span className="rounded-full px-2 py-0.5 text-xs bg-gray-200 text-gray-700">
-                    {t("No changes made")}
+                    {t("automation_creation.no_changes_made")}
                 </span>
             </div>
         );
@@ -116,10 +117,10 @@ function ConfirmModal({ dialog, onClose }) {
                                     confirmed();
                                 }}
                             >
-                                {t("Confirm")}
+                                {t("confirm")}
                             </StyledButton>
                             <StyledButton variant="secondary" type="button" onClick={onClose}>
-                                {t("Cancel")}
+                                {t("cancel")}
                             </StyledButton>
                         </>
                     ) : (
@@ -146,6 +147,11 @@ export default function AddAutomation() {
     );
 
     const [editMode, setEditMode] = useState(false)
+
+    // The start page (AutomationStart) shows first, unless there is already
+    // something to continue. `loaded` = history and current automation fetched.
+    const [started, setStarted] = useState(false);
+    const [loaded, setLoaded] = useState(false);
 
     // The confirmation modal (see ConfirmModal).
     const [dialog, setDialog] = useState(null);
@@ -270,13 +276,17 @@ export default function AddAutomation() {
     // Load the automation being edited and the chat history.
     useEffect(() => {
         const pullCurrent = async () => {
-            const current = await automationService.getCurrent();
-            if (current) {
-                setAutomation(normalize(current));
-            }
+            try {
+                const current = await automationService.getCurrent();
+                if (current) {
+                    setAutomation(normalize(current));
+                }
 
-            const msgs = await llmService.getMessages();
-            setMessages(msgs.messages || []);
+                const msgs = await llmService.getMessages();
+                setMessages(msgs.messages || []);
+            } finally {
+                setLoaded(true);
+            }
         };
 
         pullCurrent();
@@ -351,7 +361,7 @@ export default function AddAutomation() {
     // Start over with an empty automation (kept as the current one on the backend).
     function resetAutomation() {
         setDialog({
-            message: t("Clear the current automation and start a new one?"),
+            message: t("automation_creation.clear_the_current_automation_and_start_a_new_one"),
             onConfirm: () => updateAutomation(createEmptyAutomation())
         });
     }
@@ -396,18 +406,18 @@ export default function AddAutomation() {
             await streamChat(text, event => {
                 switch (event.type) {
                     case "tool_call":
-                        setStatus(t("Checking the automation…"));
+                        setStatus(t("automation_creation.checking_the_automation"));
                         break;
                     case "validation_failed":
-                        setStatus(t("Fixing {{count}} problem(s)…", { count: event.count }));
+                        setStatus(t("automation_creation.fixing_count_problem_s", { count: event.count }));
                         break;
                     case "claim_without_save":
-                        setStatus(t("Making sure the change was saved…"));
+                        setStatus(t("automation_creation.making_sure_the_change_was_saved"));
                         break;
                     case "saved":
                         // visible right away, before the answer is written
                         setAutomation(normalize(event.automation));
-                        setStatus(t("Saved. Writing the answer…"));
+                        setStatus(t("automation_creation.saved_writing_the_answer"));
                         break;
                     case "message":
                         final = event;
@@ -478,7 +488,7 @@ export default function AddAutomation() {
         if (isAnswering) return;
 
         setDialog({
-            message: t("Clear the conversation with the assistant?"),
+            message: t("automation_creation.clear_the_conversation_with_the_assistant"),
             onConfirm: async () => {
                 try {
                     await llmService.deleteMessages();
@@ -493,6 +503,39 @@ export default function AddAutomation() {
 
     const textareaRef = useRef(null);
 
+    // The start page: only for a new automation with no chat yet. It must stay
+    // after every hook above.
+    const hasContent =
+        messages.length > 0 ||
+        !!getTrigger(automation) ||
+        automation.action?.length > 0;
+
+    // Nothing entered yet / ready to be saved. Used to show only what makes sense.
+    const isEmpty =
+        !automation.alias?.trim() &&
+        !automation.description?.trim() &&
+        !getTrigger(automation) &&
+        !automation.condition?.length &&
+        !automation.action?.length;
+
+    const canSave =
+        !isEmpty &&
+        automation.action?.length > 0 &&
+        validateAutomation(automation, ctx).length === 0;
+
+    if (!loaded) return null; // or a spinner
+
+    if (!started && !hasContent) {
+        return (
+            <AutomationStart
+                onChoose={mode => {
+                    if (mode === "manual") setEditMode(true); // open the editor
+                    setStarted(true);                         // "chat": the normal page
+                }}
+            />
+        );
+    }
+
     return (
         <div className="grid grid-cols-2 gap-3 p-5 h-[95vh]">
             <ConfirmModal dialog={dialog} onClose={() => setDialog(null)} />
@@ -500,45 +543,6 @@ export default function AddAutomation() {
 
 
                 <StyledDiv variant="primary" className="flex flex-col gap-2 max-h-[95vh]">
-                    <div className="flex flex-row gap-2 justify-between">
-                        <div className="flex flex-row gap-2">
-                            <StyledButton
-                                variant="secondary"
-                                className={``}
-                                onClick={() => setEditMode(!editMode)}
-                            >
-                                {editMode ?
-                                    <>
-
-                                        {getIcon("check")}
-                                    </>
-                                    :
-                                    <>
-                                        {getIcon("edit")}
-
-                                    </>
-                                }
-                            </StyledButton>
-                            <StyledButton
-                                variant="secondary"
-                                type="button"
-                                title={t("Clear automation")}
-                                aria-label={t("Clear automation")}
-                                onClick={resetAutomation}
-                            >
-                                {getIcon("delete")}
-                            </StyledButton>
-                        </div>
-                        <StyledButton
-                            variant="primary"
-                            onClick={() => buildAutomation()}
-                        >
-                            <div className="flex flex-row gap-4 items-center">
-                                {getIcon("save")}
-                                {t("Save Automation")}
-                            </div>
-                        </StyledButton>
-                    </div>
                     <div className="flex-1 flex overflow-y-auto">
                         <form
                             className="flex flex-col gap-3 w-full"
@@ -550,7 +554,7 @@ export default function AddAutomation() {
                                 {editMode ?
 
                                     <>
-                                        <Label htmlFor="name" value={t("nameLabel")} />
+                                        <Label className={"text-sm"} htmlFor="name" value={t("nameLabel")} />
 
                                         <TextInput
                                             id="name"
@@ -633,6 +637,28 @@ export default function AddAutomation() {
                                     />
 
                                 </div>
+                            ) : isEmpty ? (
+                                <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-gray-300 bg-gray-50 p-8 text-center">
+                                    <p className="text-lg font-semibold">
+                                        {t("automation_creation.this_automation_is_still_empty")}
+                                    </p>
+                                    <p className="text-gray-600">
+                                        {t("automation_creation.tell_the_assistant_on_the_right_what_you_need")}
+                                    </p>
+                                    <p className="text-gray-600">
+                                        {t("automation_creation.or_add_the_trigger_conditions_and_actions")}
+                                    </p>
+                                    <StyledButton
+                                        variant="secondary"
+                                        type="button"
+                                        onClick={() => setEditMode(true)}
+                                    >
+                                        <div className="flex flex-row gap-2 items-center">
+                                            {getIcon("edit")}
+                                            {t("automation_creation.add_elements_yourself")}
+                                        </div>
+                                    </StyledButton>
+                                </div>
                             ) : (
                                 <AutomationView
                                     automation={automation}
@@ -665,25 +691,69 @@ export default function AddAutomation() {
                         onDismiss={dismiss}
                     />
 
-                    <div className="w-full flex flex-row justify-between">
+                    <div className="w-full flex flex-row justify-between items-center">
+                        <ThinkingAnimation thinking={lookingForSuggestion} text={t("automation_creation.looking_for_suggestions")} />
 
 
-                        <ThinkingAnimation thinking={lookingForSuggestion} />
-
-
-                        <label className="flex flex-row items-center gap-2 self-end text-xs text-gray-600">
+{/*                         <label className="flex flex-row items-center gap-2 self-end text-xs text-gray-600">
                             <input
                                 type="checkbox"
                                 checked={enabled}
                                 onChange={event => setEnabled(event.target.checked)}
                             />
-                            {t("Suggest improvements")}
-                        </label>
+                            {t("automation_creation.suggest_improvements")}
+                        </label> */}
+                    
+
+                    <div className="flex flex-row gap-2 justify-end">
+                            {(!isEmpty || editMode) &&
+
+                                <StyledButton
+                                    variant="secondary"
+                                    className={``}
+                                    onClick={() => setEditMode(!editMode)}
+                                >
+                                    {editMode ?
+                                        <>
+
+                                            {getIcon("check")}
+                                        </>
+                                        :
+                                        <>
+                                            {getIcon("edit")}
+
+                                        </>
+                                    }
+                                </StyledButton>
+                            }
+                            {!isEmpty && (
+                                <StyledButton
+                                    variant="secondary"
+                                    type="button"
+                                    title={t("automation_creation.clear_automation")}
+                                    aria-label={t("automation_creation.clear_automation")}
+                                    onClick={resetAutomation}
+                                >
+                                    {getIcon("delete")}
+                                </StyledButton>
+                            )}
+                        {canSave && (
+                            <StyledButton
+                                variant="primary"
+                                onClick={() => buildAutomation()}
+                            >
+                                <div className="flex flex-row gap-4 items-center">
+                                    {getIcon("save")}
+                                    {/*t("automation_creation.save_automation")*/}
+                                </div>
+                            </StyledButton>
+                        )}
+                    </div>
                     </div>
                 </StyledDiv>
 
             }
-            <StyledDiv className="flex flex-col gap-4 max-h-[95vh]">
+            <StyledDiv className="flex flex-col gap-4 max-h-[95vh] h-fit">
 
                 <ContextDrawer
                     panel={panel}
@@ -700,7 +770,7 @@ export default function AddAutomation() {
 
                     <div className="flex-auto flex flex-col gap-5 items-end overflow-y-scroll">
                         {messages.map((msg, index) => (
-                            <div key={index} className={`${index % 2 === 1 ? "text-start  w-full" : "bg-lime-200 w-[70%]"} p-4 rounded-md`}>
+                            <div key={index} className={`${index % 2 === 1 ? "text-start  w-full" : "bg-lime-200 w-fit"} p-4 rounded-lg`}>
                                 {msg.role === "assistant" ? (
                                     <ChatMarkdown onOpenRef={openRef}>
                                         {msg.content}
@@ -712,8 +782,8 @@ export default function AddAutomation() {
                             </div>
                         ))}
                         {isAnswering && (
-                            <div className="bg-gray-100 p-2 rounded-md">
-                                {status || t("answering")}
+                            <div className="w-full p-2 rounded-md text-start">
+                                <ThinkingAnimation thinking={true} text={status || t("automation_creation.answering")} />
                             </div>
                         )}
                     </div>
@@ -726,16 +796,18 @@ export default function AddAutomation() {
                         rightActions={
                             <>
 
-                                <StyledButton
-                                    variant="seemless"
-                                    type="button"
-                                    title={t("Clear conversation")}
-                                    aria-label={t("Clear conversation")}
-                                    disabled={isAnswering}
-                                    onClick={resetChat}
-                                >
-                                    {getIcon("refresh")}
-                                </StyledButton>
+                                {messages.length > 0 && (
+                                    <StyledButton
+                                        variant="seemless"
+                                        type="button"
+                                        title={t("automation_creation.clear_conversation")}
+                                        aria-label={t("automation_creation.clear_conversation")}
+                                        disabled={isAnswering}
+                                        onClick={resetChat}
+                                    >
+                                        {getIcon("refresh")}
+                                    </StyledButton>
+                                )}
                                 <StyledButton
                                     variant="seemless"
                                     className={`bg-lime-300 ${newMessage.trim().length > 0 ? "" : "hidden"}`}
@@ -746,7 +818,15 @@ export default function AddAutomation() {
                             </>
                         }
                     />
-                    <UserSelect users={users} value={selectedUserId} onChange={selectUser} />
+                    <div className="flex flex-col gap-1">
+                        <span className="text-sm font-medium">
+                            {t("automation_creation.who_is_this_automation_for")}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                            {t("automation_creation.optional_the_assistant_will_take_their_routine")}
+                        </span>
+                        <UserSelect users={users} value={selectedUserId} onChange={selectUser} />
+                    </div>
 
                 </div>
 

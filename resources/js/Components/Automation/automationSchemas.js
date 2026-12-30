@@ -4,8 +4,8 @@
 // Each kind has a "sentence": an ordered list of text pieces and input fields.
 // Adding a new kind = adding one entry here, no new JSX.
 //
-// Text pieces are passed through t(), and the keys are plain English, so
-// i18next falls back to the English text until you add translations.
+// Text pieces, labels, descriptions, hints and errors are i18n keys: the
+// components pass them through t().
 
 import i18n from "i18next";
 
@@ -169,7 +169,7 @@ const SENSOR_DOMAINS = ["sensor"];
 
 const FOR_GROUP = {
     group: "for",
-    label: "duration",
+    label: "automation_creation.duration",
     keys: ["for"],
     initial: { for: { hours: 0, minutes: 1, seconds: 0 } },
     pieces: [{ text: "for" }, { field: "for", type: "duration" }]
@@ -182,7 +182,7 @@ const ABOVE_GROUP = {
     initial: { above: 0 },
     pieces: [
         { text: "above" },
-        { field: "above", type: "number", placeholder: "value" }
+        { field: "above", type: "number", placeholder: "automation_creation.value" }
     ]
 };
 
@@ -194,11 +194,11 @@ const BELOW_GROUP = {
     pieces: [
         { text: "and", when: v => v.above !== undefined },
         { text: "below" },
-        { field: "below", type: "number", placeholder: "value" }
+        { field: "below", type: "number", placeholder: "automation_creation.value" }
     ]
 };
 
-const LIMITS_HINT = "Add an “above” and/or a “below” limit.";
+const LIMITS_HINT = "automation_creation.add_an_above_and_or_a_below_limit";
 
 // ---------------------------------------------------------------------------
 // Triggers  (only one allowed)
@@ -206,25 +206,25 @@ const LIMITS_HINT = "Add an “above” and/or a “below” limit.";
 
 export const TRIGGER_KINDS = {
     time: {
-        label: "Time",
-        description: "It's a specific time",
+        label: "time",
+        description: "automation_creation.it_s_a_specific_time",
         defaults: () => ({ trigger: "time", at: "12:00:00" }),
         sentence: [
-            { text: "When time is" },
+            { text: "automation_creation.when_time_is" },
             { field: "at", type: "time" }
         ],
         isValid: v => !!v.at
     },
 
     sun: {
-        label: "Sunrise / sunset",
-        description: "Around sunrise or sunset",
+        label: "automation_creation.sunrise_sunset",
+        description: "automation_creation.around_sunrise_or_sunset",
         defaults: () => ({ trigger: "sun", event: "sunset" }),
         sentence: [
-            { text: "When it is" },
+            { text: "automation_creation.when_it_is" },
             {
                 group: "offset",
-                label: "offset",
+                label: "automation_creation.offset",
                 keys: ["offset"],
                 initial: { offset: "00:00:00" },
                 pieces: [{ field: "offset", type: "sunOffset" }]
@@ -242,8 +242,8 @@ export const TRIGGER_KINDS = {
     },
 
     device: {
-        label: "Device",
-        description: "A device changes state",
+        label: "device_id",
+        description: "automation_creation.a_device_changes_state",
         defaults: ctx => ({
             trigger: "device",
             ...deviceFields(firstDevice(ctx), "trigger")
@@ -257,8 +257,8 @@ export const TRIGGER_KINDS = {
     },
 
     state: {
-        label: "Switch / binary sensor",
-        description: "A switch or sensor turns on or off",
+        label: "automation_creation.switch_binary_sensor",
+        description: "automation_creation.a_switch_or_sensor_turns_on_or_off",
         defaults: ctx => {
             const id = firstEntityIn(ctx, SWITCH_DOMAINS);
             return {
@@ -302,8 +302,8 @@ export const TRIGGER_KINDS = {
     },
 
     numeric_state: {
-        label: "Sensor value",
-        description: "A sensor value is in a range",
+        label: "automation_creation.sensor_value",
+        description: "automation_creation.a_sensor_value_is_in_a_range",
         defaults: ctx => {
             const id = firstEntityIn(ctx, SENSOR_DOMAINS);
             return {
@@ -320,7 +320,7 @@ export const TRIGGER_KINDS = {
                 domains: SENSOR_DOMAINS,
                 asList: true
             },
-            { text: "value is" },
+            { text: "automation_creation.value_is" },
             ABOVE_GROUP,
             BELOW_GROUP,
             FOR_GROUP
@@ -342,16 +342,16 @@ const noTime = v => !hasTime(v);
 
 export const CONDITION_KINDS = {
     time: {
-        label: "Time and days",
-        description: "It's a certain time or day",
+        label: "automation_creation.time_and_days",
+        description: "automation_creation.it_s_a_certain_time_or_day",
         defaults: () => ({
             condition: "time",
             after: "08:00:00",
             before: "20:00:00"
         }),
         sentence: [
-            { text: "If time is", when: hasTime },
-            { text: "If", when: noTime },
+            { text: "automation_creation.if_time_is", when: hasTime },
+            { text: "automation_creation.if", when: noTime },
             {
                 group: "after",
                 label: "after",
@@ -375,29 +375,29 @@ export const CONDITION_KINDS = {
             },
             {
                 group: "days",
-                label: "days",
+                label: "automation_creation.days",
                 keys: ["weekday"],
                 initial: { weekday: ["mon", "tue", "wed", "thu", "fri"] },
                 pieces: [
                     { text: "on", when: hasTime },
-                    { text: "day is", when: noTime },
+                    { text: "automation_creation.day_is", when: noTime },
                     { field: "weekday", type: "weekdays" }
                 ]
             }
         ],
-        hint: "Add at least one of: after, before, days.",
+        hint: "automation_creation.add_at_least_one_of_after_before_days",
         isValid: v => !!(v.after || v.before || v.weekday?.length)
     },
 
     device: {
-        label: "Device state",
-        description: "A device is in a certain state",
+        label: "automation_creation.device_state",
+        description: "automation_creation.a_device_is_in_a_certain_state",
         defaults: ctx => ({
             condition: "device",
             ...deviceFields(firstDevice(ctx), "condition")
         }),
         sentence: [
-            { text: "If" },
+            { text: "automation_creation.if" },
             { field: "device_id", type: "device" },
             { field: "type", type: "deviceType" },
             FOR_GROUP
@@ -406,8 +406,8 @@ export const CONDITION_KINDS = {
     },
 
     state: {
-        label: "Switch / binary sensor state",
-        description: "A switch or sensor is on or off",
+        label: "automation_creation.switch_binary_sensor_state",
+        description: "automation_creation.a_switch_or_sensor_is_on_or_off",
         defaults: ctx => {
             const id = firstEntityIn(ctx, SWITCH_DOMAINS);
             return {
@@ -417,7 +417,7 @@ export const CONDITION_KINDS = {
             };
         },
         sentence: [
-            { text: "If" },
+            { text: "automation_creation.if" },
             {
                 field: "entity_id",
                 type: "entity",
@@ -431,8 +431,8 @@ export const CONDITION_KINDS = {
     },
 
     numeric_state: {
-        label: "Sensor value",
-        description: "A sensor value is in a range",
+        label: "automation_creation.sensor_value",
+        description: "automation_creation.a_sensor_value_is_in_a_range",
         defaults: ctx => {
             const id = firstEntityIn(ctx, SENSOR_DOMAINS);
             return {
@@ -442,13 +442,13 @@ export const CONDITION_KINDS = {
             };
         },
         sentence: [
-            { text: "If" },
+            { text: "automation_creation.if" },
             {
                 field: "entity_id",
                 type: "entity",
                 domains: SENSOR_DOMAINS
             },
-            { text: "value is" },
+            { text: "automation_creation.value_is" },
             ABOVE_GROUP,
             BELOW_GROUP
         ],
@@ -487,8 +487,8 @@ export const FALLBACK_SERVICES = {
 // entry here plus a row renderer in AutomationEditors.
 export const ACTION_KINDS = {
     device_service: {
-        label: "Device action",
-        description: "Perform an action on a device",
+        label: "automation_creation.device_action",
+        description: "automation_creation.perform_an_action_on_a_device",
         icon: "device",
         create: ctx => {
             const d = (ctx.devices || []).find(
@@ -503,8 +503,8 @@ export const ACTION_KINDS = {
     },
 
     tts: {
-        label: "Spoken message",
-        description: "Say a message aloud on a speaker",
+        label: "automation_creation.spoken_message",
+        description: "automation_creation.say_a_message_aloud_on_a_speaker",
         icon: "tts",
         // Hidden while the system has no text-to-speech device.
         available: ctx => !!ttsDevice(ctx.devices),
@@ -524,8 +524,8 @@ export const ACTION_KINDS = {
     },
 
     notify: {
-        label: "Notification",
-        description: "Send a notification to a phone",
+        label: "automation_creation.notification",
+        description: "automation_creation.send_a_notification_to_a_phone",
         icon: "notify",
         create: ctx => {
             const phone = phoneChoices(ctx.devices)[0];
@@ -696,18 +696,18 @@ export function validateAutomation(a, ctx = {}) {
 
     const trigger = getTrigger(a);
     if (!trigger) {
-        errors.push("A trigger is required");
+        errors.push("automation_creation.a_trigger_is_required");
     } else {
         const def = TRIGGER_KINDS[kindOf(trigger, "trigger")];
         if (def && !def.isValid(trigger)) {
-            errors.push("The trigger is incomplete");
+            errors.push("automation_creation.the_trigger_is_incomplete");
         }
     }
 
     getConditions(a).forEach(c => {
         const def = CONDITION_KINDS[kindOf(c, "condition")];
         if (def && !def.isValid(c)) {
-            errors.push("A condition is incomplete");
+            errors.push("automation_creation.a_condition_is_incomplete");
         }
     });
 
@@ -716,7 +716,7 @@ export function validateAutomation(a, ctx = {}) {
 
         if (kind === "notify") {
             if (!act.device_id || !String(act.message ?? "").trim()) {
-                errors.push("An action is incomplete");
+                errors.push("automation_creation.an_action_is_incomplete");
             }
             return;
         }
@@ -728,7 +728,7 @@ export function validateAutomation(a, ctx = {}) {
                 !d.media_player_entity_id ||
                 !String(d.message ?? "").trim()
             ) {
-                errors.push("An action is incomplete");
+                errors.push("automation_creation.an_action_is_incomplete");
             }
             return;
         }
@@ -737,7 +737,7 @@ export function validateAutomation(a, ctx = {}) {
 
         const id = act.service || act.action;
         if (!id) {
-            errors.push("An action is incomplete");
+            errors.push("automation_creation.an_action_is_incomplete");
             return;
         }
 
@@ -753,7 +753,7 @@ export function validateAutomation(a, ctx = {}) {
                 f => f.required && data[f.key] === undefined
             )
         ) {
-            errors.push("An action is incomplete");
+            errors.push("automation_creation.an_action_is_incomplete");
         }
     });
 

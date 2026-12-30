@@ -155,7 +155,7 @@ function FieldValue({ def, value, ctx, scope }) {
             const d = parseDuration(v);
             const zero = !d.hours && !d.minutes && !d.seconds;
             out = zero
-                ? t("exactly at")
+                ? t("automation_creation.exactly_at")
                 : `${formatDuration(d, t)} ${t(d.negative ? "before" : "after")}`;
             break;
         }
@@ -232,7 +232,7 @@ function formatParam(field, v, t) {
         case "number":
             return cfg.unit_of_measurement ? `${v} ${cfg.unit_of_measurement}` : String(v);
         case "boolean":
-            return t(v ? "yes" : "no");
+            return t(v ? "Yes" : "No");
         case "time":
             return formatTime(v);
         case "duration":
@@ -255,13 +255,13 @@ function ActionView({ action, ctx }) {
         return (
             <>
                 {getIcon("notify")}
-                <span>{t("Send a notification to")}</span>
+                <span>{t("automation_creation.send_a_notification_to")}</span>
                 <span className="font-medium">{phone ?? "…"}</span>
-                <span>{t("saying")}</span>
+                <span>{t("automation_creation.saying")}</span>
                 <span className="font-medium">“{action.message}”</span>
                 {action.title !== undefined && (
                     <>
-                        <span>{t("with title")}</span>
+                        <span>{t("automation_creation.with_title")}</span>
                         <span className="font-medium">“{action.title}”</span>
                     </>
                 )}
@@ -274,11 +274,11 @@ function ActionView({ action, ctx }) {
         return (
             <>
                 {getIcon("tts")}
-                <span>{t("Say aloud on")}</span>
+                <span>{t("automation_creation.say_aloud_on")}</span>
                 <span className="font-medium">
                     {d.media_player_entity_id ? speakerName(d.media_player_entity_id, ctx.devices, ctx.entities) : "…"}
                 </span>
-                <span>{t("saying")}</span>
+                <span>{t("automation_creation.saying")}</span>
                 <span className="font-medium">“{d.message}”</span>
                 {d.language && (
                     <>
@@ -328,7 +328,7 @@ function ActionView({ action, ctx }) {
     // delay / scene / ...: nothing in the editor knows them
     return (
         <>
-            <span>{t("This step can't be shown here")}</span>
+            <span>{t("automation_creation.this_step_can_t_be_shown_here")}</span>
             <code className="text-xs">{JSON.stringify(action).slice(0, 120)}</code>
         </>
     );
@@ -418,8 +418,8 @@ export default function AutomationView({ automation, ctx: given, onChange, showH
                 body: (
                     <span>
                         {scope === "trigger"
-                            ? t("This trigger can't be shown here")
-                            : t("This condition can't be shown here")}
+                            ? t("automation_creation.this_trigger_can_t_be_shown_here")
+                            : t("automation_creation.this_condition_can_t_be_shown_here")}
                     </span>
                 ),
                 editor: null
@@ -429,7 +429,7 @@ export default function AutomationView({ automation, ctx: given, onChange, showH
         return row(key, {
             icon: getIcon(kind),
             body: <SentenceView def={def} value={value} ctx={ctx} scope={scope} />,
-            warn: def.isValid(value) ? undefined : t("Some required fields are empty"),
+            warn: def.isValid(value) ? undefined : t("automation_creation.some_required_fields_are_empty"),
             editor: (
                 <div className="relative">
                     <Sentence
@@ -477,7 +477,7 @@ export default function AutomationView({ automation, ctx: given, onChange, showH
                         () => onChange({ trigger: [] })
                     )
                 ) : (
-                    <p className="text-sm text-red-600">{t("No trigger yet")}</p>
+                    <p className="text-sm text-red-600">{t("automation_creation.no_trigger_yet")}</p>
                 )}
             </section>
 
@@ -502,7 +502,7 @@ export default function AutomationView({ automation, ctx: given, onChange, showH
             <section className="flex flex-col gap-2">
                 <h2 className="text-xl font-normal">{t("Do")}</h2>
                 {actions.length === 0 && (
-                    <p className="text-sm text-red-600">{t("No actions yet")}</p>
+                    <p className="text-sm text-red-600">{t("automation_creation.no_actions_yet")}</p>
                 )}
                 {actions.map((a, i) => {
                     const kind = kindOfAction(a);

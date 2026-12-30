@@ -11,7 +11,7 @@ export default function SuggestionCard({ suggestion, pills, onAccept, onDismiss 
 
     return (
         <div className="flex flex-col gap-2 rounded-md border border-lime-500 bg-lime-50 p-3">
-            <div className="text-xs font-semibold uppercase text-lime-700">{t("Suggestion")}</div>
+            <div className="text-xs font-semibold uppercase text-lime-700">{t("automation_creation.suggestion")}</div>
 
             <p>{suggestion.reason}</p>
 

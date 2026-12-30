@@ -89,7 +89,7 @@ function OptionSelect({
     value,
     options,
     onChange,
-    placeholder = "Select…",
+    placeholder = "automation_creation.select",
     allowEmpty = false
 }) {
     const { t } = useTranslation();
@@ -258,7 +258,7 @@ function DeviceField({ def, value, onPatch, ctx, scope }) {
     return (
         <OptionSelect
             value={value.device_id}
-            placeholder="Select a device…"
+            placeholder="automation_creation.select_a_device"
             options={devices.map(d => ({
                 value: d.device_id,
                 label: d.name_by_user || d.name,
@@ -296,7 +296,7 @@ function EntityField({ def, value, onPatch, ctx }) {
     return (
         <OptionSelect
             value={firstEntity(value.entity_id)}
-            placeholder="Select an entity…"
+            placeholder="automation_creation.select_an_entity"
             options={options}
             onChange={id =>
                 onPatch({
@@ -489,7 +489,7 @@ export function Sentence({ def, value, onChange, ctx, scope, attached = false })
             </div>
             {!valid && (
                 <p className="text-xs text-red-600">
-                    {t("Some required fields are empty")}
+                    {t("automation_creation.some_required_fields_are_empty")}
                 </p>
             )}
 
@@ -547,6 +547,8 @@ function KindCards({ kinds, value, onSelect }) {
 export function TriggerEditor({ value, onChange, ctx }) {
     const { t } = useTranslation();
 
+    const [open, setOpen] = useState(false)
+
     const kind = kindOf(value, "trigger");
     const def = TRIGGER_KINDS[kind];
 
@@ -578,28 +580,36 @@ export function TriggerEditor({ value, onChange, ctx }) {
                         />
                     ) : (
                         <p className="text-sm text-gray-600">
-                            {t("This trigger can't be edited here, ask the assistant.")}
+                            {t("automation_creation.this_trigger_can_t_be_edited_here_ask_the")}
                         </p>
                     )}
                 </div>
             ) : (
-                <div className="bg-gray-200 p-2 rounded-md">
-                    <div className="flex flex-row gap-2 items-center text-center mb-2">
+                <div className="bg-gray-300 border border-gray-400 rounded-md">
+                    <div
+                        onClick={() => setOpen(!open)}
+                        className="flex flex-row gap-2 items-center text-center mb-2 hover:cursor-pointer hover:bg-gray-400 p-2 rounded-md">
                         {getIcon("plus")}
                         <p className="text-base text-gray-800">
-                            {t("Add a trigger")}
+                            {t("automation_creation.add_a_trigger")}
                         </p>
                     </div>
 
-                    <KindCards
-                        kinds={TRIGGER_KINDS}
-                        onSelect={k =>
-                            onChange(TRIGGER_KINDS[k].defaults(ctx))
-                        }
-                    />
+                    {open &&
+                        <div className="p-2 w-full">
 
-                    <p className="text-xs text-gray-500 mt-2">
-                        {t("A trigger is required to save the automation.")}
+
+                            <KindCards
+                                kinds={TRIGGER_KINDS}
+                                onSelect={k =>
+                                    onChange(TRIGGER_KINDS[k].defaults(ctx))
+                                }
+                            />
+                        </div>
+                    }
+
+                    <p className="text-xs text-gray-500 mt-2 px-2">
+                        {t("automation_creation.a_trigger_is_required_to_save_the_automation")}
                     </p>
                 </div>
             )}
@@ -615,6 +625,8 @@ export function TriggerEditor({ value, onChange, ctx }) {
 export function ConditionsEditor({ value, onChange, ctx }) {
     const { t } = useTranslation();
     const list = value || [];
+
+    const [open, setOpen] = useState(false)
 
     // Stable row keys: each Sentence keeps local state (opened optional
     // blocks), which must not jump to another row when one is removed.
@@ -648,11 +660,11 @@ export function ConditionsEditor({ value, onChange, ctx }) {
                 const def = CONDITION_KINDS[kind];
 
                 return (<>
-                        {i !== 0 && (
-                            <div className="text-center font-medium">
-                                {t("and")}
-                            </div>
-                        )}
+                    {i !== 0 && (
+                        <div className="text-center font-medium">
+                            {t("and")}
+                        </div>
+                    )}
                     <div key={rowKeys.current[i]} className="flex flex-col gap-1">
 
                         <div className="flex flex-col gap-0 relative">
@@ -662,49 +674,57 @@ export function ConditionsEditor({ value, onChange, ctx }) {
                                 type="button"
                                 variant="seemless"
                                 onClick={() => remove(i)}
-                                >
+                            >
                                 {getIcon("delete")}
                             </StyledButton>
 
 
                             {def ? (
                                 <Sentence
-                                def={def}
-                                value={condition}
-                                onChange={next => update(i, next)}
-                                ctx={ctx}
-                                scope="condition"
-                                attached
+                                    def={def}
+                                    value={condition}
+                                    onChange={next => update(i, next)}
+                                    ctx={ctx}
+                                    scope="condition"
+                                    attached
                                 />
                             ) : (
                                 <p className="text-sm text-gray-600">
                                     {t(
-                                        "This condition can't be edited here, ask the assistant."
+                                        "automation_creation.this_condition_can_t_be_edited_here_ask_the"
                                     )}
                                 </p>
                             )}
                         </div>
                     </div>
-                            </>
+                </>
                 );
             })}
 
             {/* No selected kind: every click adds a new row */}
-            <div className={`bg-gray-200 p-2 rounded-md ${list.length>0?"mt-4":""}`}>
-                <div className="flex flex-row gap-2 items-center text-center mb-2">
+            <div className={`bg-gray-200 rounded-md ${list.length > 0 ? "mt-4" : ""}`}>
+                <div 
+                onClick={()=>setOpen(!open)}
+                className="flex flex-row gap-2 items-center text-center mb-2 rounded-md hover:cursor-pointer hover:bg-gray-300 p-2"
+                >
                     {getIcon("plus")}
                     <p className="text-base text-gray-800">
-                        {t("Add a condition")}
+                        {t("automation_creation.add_a_condition")}
                     </p>
                 </div>
+                {open &&
+                    <div className="p-2">
 
-                <KindCards
-                    kinds={CONDITION_KINDS}
-                    onSelect={add}
-                />
 
-                <p className="text-xs text-gray-500 mt-2">
-                    {t("Conditions are optional.")}
+                        <KindCards
+                            kinds={CONDITION_KINDS}
+                            onSelect={add}
+                        />
+
+                    </div>
+                }
+                <p className="text-xs text-gray-500 mt-2 px-2">
+                    {t("automation_creation.conditions_are_optional")}
                 </p>
             </div>
         </div>
@@ -1057,7 +1077,7 @@ export function ActionRow({ action, ctx, onChange, onRemove }) {
 
                 <OptionSelect
                     value={deviceId}
-                    placeholder="Select a device…"
+                    placeholder="automation_creation.select_a_device"
                     options={devices.map(d => ({
                         value: d.device_id,
                         label: d.name_by_user || d.name,
@@ -1068,7 +1088,7 @@ export function ActionRow({ action, ctx, onChange, onRemove }) {
 
                 <OptionSelect
                     value={serviceId}
-                    placeholder="Select an action…"
+                    placeholder="automation_creation.select_an_action"
                     options={serviceOptions}
                     onChange={changeService}
                 />
@@ -1101,13 +1121,13 @@ export function ActionRow({ action, ctx, onChange, onRemove }) {
 
             {!serviceId && (
                 <p className="text-xs text-red-600">
-                    {t("Choose a device and an action")}
+                    {t("automation_creation.choose_a_device_and_an_action")}
                 </p>
             )}
 
             {serviceId && emptyRequired && (
                 <p className="text-xs text-red-600">
-                    {t("Some required fields are empty")}
+                    {t("automation_creation.some_required_fields_are_empty")}
                 </p>
             )}
         </div>
@@ -1141,11 +1161,11 @@ export function NotifyRow({ action, ctx, onChange, onRemove }) {
 
             <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
                 {getIcon("notify")}
-                <span>{t("Send a notification to")}</span>
+                <span>{t("automation_creation.send_a_notification_to")}</span>
 
                 <OptionSelect
                     value={action.device_id}
-                    placeholder="Select a phone…"
+                    placeholder="automation_creation.select_a_phone"
                     options={phones.map(d => ({
                         value: d.device_id,
                         label: d.name_by_user || d.name,
@@ -1156,12 +1176,12 @@ export function NotifyRow({ action, ctx, onChange, onRemove }) {
             </div>
 
             <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
-                <span>{t("saying")}</span>
+                <span>{t("automation_creation.saying")}</span>
 
                 <TextInput
                     sizing="sm"
                     className="grow"
-                    placeholder={t("Message")}
+                    placeholder={t("message")}
                     value={action.message ?? ""}
                     onChange={event => patch({ message: event.target.value })}
                 />
@@ -1170,7 +1190,7 @@ export function NotifyRow({ action, ctx, onChange, onRemove }) {
             <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
                 {showTitle ? (
                     <div className="flex flex-row flex-wrap items-center gap-2 bg-gray-300 rounded-md px-2 py-1">
-                        <span>{t("with title")}</span>
+                        <span>{t("automation_creation.with_title")}</span>
 
                         <TextInput
                             sizing="sm"
@@ -1205,13 +1225,13 @@ export function NotifyRow({ action, ctx, onChange, onRemove }) {
 
             {!action.device_id && (
                 <p className="text-xs text-red-600">
-                    {t("Choose a phone")}
+                    {t("automation_creation.choose_a_phone")}
                 </p>
             )}
 
             {action.device_id && !String(action.message ?? "").trim() && (
                 <p className="text-xs text-red-600">
-                    {t("Write the message of the notification")}
+                    {t("automation_creation.write_the_message_of_the_notification")}
                 </p>
             )}
         </div>
@@ -1246,11 +1266,11 @@ export function TtsRow({ action, ctx, onChange, onRemove }) {
 
             <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
                 {getIcon("tts")}
-                <span>{t("Say aloud on")}</span>
+                <span>{t("automation_creation.say_aloud_on")}</span>
 
                 <OptionSelect
                     value={data.media_player_entity_id}
-                    placeholder="Select a speaker…"
+                    placeholder="automation_creation.select_a_speaker"
                     options={players.map(e => ({
                         value: e.entity_id,
                         label: e.label,
@@ -1261,12 +1281,12 @@ export function TtsRow({ action, ctx, onChange, onRemove }) {
             </div>
 
             <div className="flex flex-row flex-wrap items-center gap-2 text-sm md:text-base">
-                <span>{t("saying")}</span>
+                <span>{t("automation_creation.saying")}</span>
 
                 <TextInput
                     sizing="sm"
                     className="grow"
-                    placeholder={t("Message")}
+                    placeholder={t("message")}
                     value={data.message ?? ""}
                     onChange={event => patchData({ message: event.target.value })}
                 />
@@ -1277,7 +1297,7 @@ export function TtsRow({ action, ctx, onChange, onRemove }) {
 
                 <OptionSelect
                     value={data.language}
-                    placeholder="Select a language…"
+                    placeholder="automation_creation.select_a_language"
                     options={languages.map(code => ({
                         value: code,
                         label: languageName(code),
@@ -1288,18 +1308,18 @@ export function TtsRow({ action, ctx, onChange, onRemove }) {
             </div>
 
             {!data.media_player_entity_id && (
-                <p className="text-xs text-red-600">{t("Choose a speaker")}</p>
+                <p className="text-xs text-red-600">{t("automation_creation.choose_a_speaker")}</p>
             )}
 
             {data.media_player_entity_id && !String(data.message ?? "").trim() && (
                 <p className="text-xs text-red-600">
-                    {t("Write the message to say")}
+                    {t("automation_creation.write_the_message_to_say")}
                 </p>
             )}
 
             {!action.target?.device_id && (
                 <p className="text-xs text-red-600">
-                    {t("No speech service is available")}
+                    {t("automation_creation.no_speech_service_is_available")}
                 </p>
             )}
         </div>
@@ -1359,8 +1379,8 @@ function SortableItem({ id, sortable, children }) {
                     ref={setActivatorNodeRef}
                     {...attributes}
                     {...listeners}
-                    title={t("Drag to change the order")}
-                    aria-label={t("Drag to change the order")}
+                    title={t("automation_creation.drag_to_change_the_order")}
+                    aria-label={t("automation_creation.drag_to_change_the_order")}
                     className="flex shrink-0 touch-none cursor-grab items-center rounded-md px-1 text-gray-400 hover:bg-gray-200 hover:text-gray-700 active:cursor-grabbing"
                 >
                     <GripIcon />
@@ -1376,6 +1396,8 @@ function SortableItem({ id, sortable, children }) {
 export function ActionsEditor({ value, onChange, ctx }) {
     const { t } = useTranslation();
     const list = value || [];
+
+    const [open,setOpen] = useState(false)
 
     // Stable row keys: rows keep local state (opened parameter blocks).
     const rowKeys = useRef([]);
@@ -1464,7 +1486,7 @@ export function ActionsEditor({ value, onChange, ctx }) {
                                             {getIcon("delete")}
                                         </StyledButton>
 
-                                        {t("This action can't be edited here, ask the assistant.")}
+                                        {t("automation_creation.this_action_can_t_be_edited_here_ask_the")}
                                     </div>
                                 )}
                             </SortableItem>
@@ -1475,21 +1497,26 @@ export function ActionsEditor({ value, onChange, ctx }) {
 
             {/* Add an action: pick a shortcut */}
             <div
-                className={`bg-gray-200 p-2 rounded-md ${
-                    list.length > 0 ? "mt-4" : ""
-                }`}
+                className={`bg-gray-200 rounded-md`}
             >
-                <div className="flex flex-row gap-2 items-center text-center mb-2">
+                <div 
+                onClick={()=>setOpen(!open)}
+                className="flex flex-row gap-2 items-center text-center mb-2 hover:cursor-pointer hover:bg-gray-300 p-2 rounded-md"
+                >
                     {getIcon("plus")}
                     <p className="text-base text-gray-800">
-                        {t("Add an action")}
+                        {t("automation_creation.add_an_action")}
                     </p>
                 </div>
+                {open &&
+                <div className="p-2">
 
                 <KindCards kinds={availableKinds} onSelect={add} />
+                    </div>
+                }
 
-                <p className="text-xs text-gray-500 mt-2">
-                    {t("At least one action is required to save the automation.")}
+                <p className="text-xs text-gray-500 mt-2 px-2">
+                    {t("automation_creation.at_least_one_action_is_required_to_save_the")}
                 </p>
             </div>
         </div>
